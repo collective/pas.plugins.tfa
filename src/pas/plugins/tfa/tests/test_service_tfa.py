@@ -1,0 +1,170 @@
+from pas.plugins.tfa.interfaces import ITFASettings
+from pas.plugins.tfa.recovery import count_recovery_codes
+from pas.plugins.tfa.remember import COOKIE_NAME
+from pas.plugins.tfa.tests.test_setup_view import SetupBase
+from plone import api
+from plone.app.testing import SITE_OWNER_NAME
+from plone.app.testing import SITE_OWNER_PASSWORD
+from plone.app.testing import TEST_USER_ID
+from plone.app.testing import TEST_USER_NAME
+from plone.app.testing import TEST_USER_PASSWORD
+
+import pyotp
+import requests
+import transaction
+
+
+class BearerAuth(requests.auth.AuthBase):
+    def __init__(self, token):
+        self.token = token
+
+    def __call__(self, request):
+        request.headers["Authorization"] = f"Bearer {self.token}"
+        return request
+
+
+class TestTFAService(SetupBase):
+
+    def api(self, method, path, json=None, auth=(TEST_USER_NAME, TEST_USER_PASSWORD)):
+        response = requests.request(
+            method,
+            f"{self.portal_url}/{path}",
+            headers={"Accept": "application/json"},
+            auth=auth,
+            json=json,
+        )
+        transaction.commit()
+        return response
+
+    def test_anonymous(self):
+        self.assertEqual(self.api("GET", "@tfa", auth=None).status_code, 401)
+
+    def test_status(self):
+        data = self.api("GET", "@tfa").json()
+        self.assertEqual(data["enabled"], False)
+        self.assertEqual(data["required"], False)
+        self.assertEqual(data["recovery_codes_left"], 0)
+        self.assertEqual(data["remember_device"], False)
+
+    def test_set_up_and_turn_off(self):
+        data = self.api("POST", "@tfa/setup").json()
+        self.assertTrue(data["qr_code"].startswith("otpauth://totp/"))
+        secret = data["secret"]
+        self.assertEqual(self.stored(), (False, f"temp-{secret}"))
+
+        response = self.api("POST", "@tfa/verify", {"code": "000000"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.stored(), (False, f"temp-{secret}"))
+
+        response = self.api("POST", "@tfa/verify", {"code": pyotp.TOTP(secret).now()})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["recovery_codes"]), 10)
+        self.assertEqual(self.stored(), (True, secret))
+
+    def token(self, secret):
+        """A JWT token after the code step, as Volto has it."""
+        response = requests.post(
+            f"{self.portal_url}/@login",
+            headers={"Accept": "application/json"},
+            json={"login": TEST_USER_NAME, "otp": pyotp.TOTP(secret).now()},
+        )
+        transaction.commit()
+        return BearerAuth(response.json()["token"])
+
+    def test_turn_off(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        auth = self.token(secret)
+        self.assertEqual(self.api("GET", "@tfa", auth=auth).json()["enabled"], True)
+        response = self.api("POST", "@tfa/disable", {"code": "000000"}, auth=auth)
+        self.assertEqual(response.status_code, 400)
+        code = pyotp.TOTP(secret).now()
+        response = self.api("POST", "@tfa/disable", {"code": code}, auth=auth)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.stored(), (False, ""))
+
+    def test_required_cannot_turn_off(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        self.set_policy("required")
+        auth = self.token(secret)
+        code = pyotp.TOTP(secret).now()
+        response = self.api("POST", "@tfa/disable", {"code": code}, auth=auth)
+        self.assertEqual(response.status_code, 403)
+
+    def test_new_recovery_codes(self):
+        self.assertEqual(self.api("POST", "@tfa/recovery-codes").status_code, 400)
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        response = self.api("POST", "@tfa/recovery-codes", auth=self.token(secret))
+        self.assertEqual(len(response.json()["recovery_codes"]), 10)
+
+    def test_unknown_action(self):
+        self.assertEqual(self.api("POST", "@tfa/other").status_code, 404)
+
+    def test_controlpanel(self):
+        owner = (SITE_OWNER_NAME, SITE_OWNER_PASSWORD)
+        response = self.api("GET", "@controlpanels/tfa-settings", auth=owner)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("policy", response.json()["schema"]["properties"])
+        response = self.api(
+            "PATCH",
+            "@controlpanels/tfa-settings",
+            {"policy": "required", "remember_device": True},
+            auth=owner,
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(
+            api.portal.get_registry_record("policy", interface=ITFASettings),
+            "required",
+        )
+
+
+class TestLoginService(SetupBase):
+
+    def login(self, **data):
+        response = requests.post(
+            f"{self.portal_url}/@login",
+            headers={"Accept": "application/json"},
+            json={"login": TEST_USER_NAME, **data},
+        )
+        transaction.commit()
+        return response
+
+    def test_recovery_codes_after_setup(self):
+        self.set_policy("required")
+        data = self.login(password=TEST_USER_PASSWORD).json()
+        secret = self._extract_secret(data["qr_code"])
+        data = self.login(otp=pyotp.TOTP(secret).now()).json()
+        self.assertIn("token", data)
+        self.assertEqual(len(data["recovery_codes"]), 10)
+        self.assertEqual(count_recovery_codes(TEST_USER_ID), 10)
+
+    def test_no_recovery_codes_after_normal_login(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        data = self.login(otp=pyotp.TOTP(secret).now()).json()
+        self.assertIn("token", data)
+        self.assertNotIn("recovery_codes", data)
+
+    def test_remember(self):
+        api.portal.set_registry_record("remember_device", True, interface=ITFASettings)
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        response = self.login(otp=pyotp.TOTP(secret).now(), remember=True)
+        self.assertIn(COOKIE_NAME, response.cookies)
+
+        # The next login on this device needs only the password.
+        response = requests.post(
+            f"{self.portal_url}/@login",
+            headers={"Accept": "application/json"},
+            cookies={COOKIE_NAME: response.cookies[COOKIE_NAME]},
+            json={"login": TEST_USER_NAME, "password": TEST_USER_PASSWORD},
+        )
+        self.assertIn("token", response.json())
+
+    def test_remember_not_allowed(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        response = self.login(otp=pyotp.TOTP(secret).now(), remember=True)
+        self.assertNotIn(COOKIE_NAME, response.cookies)

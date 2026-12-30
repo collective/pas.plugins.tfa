@@ -1,4 +1,5 @@
 from pas.plugins.tfa.interfaces import OTP_CHALLENGE_KEY
+from pas.plugins.tfa.interfaces import RECOVERY_CODES_KEY
 from plone import api
 from plone.restapi.deserializer import json_body
 from plone.restapi.services.auth.login import Login as BaseLogin
@@ -20,5 +21,10 @@ class Login(BaseLogin):
             }
         if "otp" in data and not api.user.is_anonymous():
             # user is authenticated with pas, generate a new auth_token
-            return Renew.reply(self)
+            result = Renew.reply(self)
+            recovery_codes = IAnnotations(self.request).get(RECOVERY_CODES_KEY)
+            if recovery_codes and isinstance(result, dict):
+                # 2FA was just set up: the codes are shown once.
+                result["recovery_codes"] = recovery_codes
+            return result
         return super().reply()

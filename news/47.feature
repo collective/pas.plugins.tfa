@@ -1,0 +1,1 @@
+Add a REST API for 2FA: `@tfa` for the status, setup, turning off and new recovery codes; `remember` and the new recovery codes at the code step of `@login`; the settings at `@controlpanels/tfa-settings`. @jladage

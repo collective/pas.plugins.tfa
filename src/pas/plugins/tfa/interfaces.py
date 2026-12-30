@@ -9,6 +9,7 @@ from zope.schema.vocabulary import SimpleVocabulary
 
 OTP_CHALLENGE_KEY = "pas.plugins.tfa.otp_challenge"
 NEW_SECRET_KEY = "pas.plugins.tfa.new_secret"
+RECOVERY_CODES_KEY = "pas.plugins.tfa.recovery_codes"
 
 POLICY_OPTIONAL = "optional"
 POLICY_REQUIRED = "required"

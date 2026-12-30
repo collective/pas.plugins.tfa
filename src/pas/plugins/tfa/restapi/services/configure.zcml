@@ -21,4 +21,22 @@
       name="@users"
       />
 
+  <plone:service
+      method="GET"
+      factory=".tfa.TFAGet"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@tfa"
+      />
+
+  <plone:service
+      method="POST"
+      factory=".tfa.TFAPost"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@tfa"
+      />
+
 </configure>

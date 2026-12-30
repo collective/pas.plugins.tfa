@@ -10,6 +10,7 @@
     - [via buildout](#via-buildout)
     - [via pip](#via-pip)
   - [Setting up 2FA in ClassicUI](#setting-up-2fa-in-classicui)
+  - [REST API](#rest-api)
   - [Test the package in a Testenvironment](#test-the-package-in-a-testenvironment)
   - [Development](#development)
     - [Documentation of changes](#documentation-of-changes)
@@ -87,6 +88,27 @@ To reset 2FA for a user, go to the Users control panel, select the user and
 uncheck 'Two Factor Authentication'. This also removes the user's secret and
 recovery codes, so the old authenticator app and codes no longer work. With 2FA *Required*, the user sets
 it up again at the next login.
+
+## REST API
+
+For the logged-in user (permission "Set own properties"):
+
+| Request | Body | Response |
+| --- | --- | --- |
+| `GET @tfa` | | `enabled`, `required`, `can_turn_off`, `recovery_codes_left`, `remember_device` |
+| `POST @tfa/setup` | | `qr_code` (`otpauth://` URI) and `secret`; 2FA stays off |
+| `POST @tfa/verify` | `code` | switches 2FA on; `recovery_codes` |
+| `POST @tfa/disable` | `code` | switches 2FA off (204); 403 when 2FA is required |
+| `POST @tfa/recovery-codes` | | a new set of `recovery_codes` |
+
+An invalid code gives 400.
+
+At `@login`, the code step (`login` and `otp`) also accepts `"remember": true`,
+which sets the "remember this device" cookie when the control panel allows it.
+When the code step completes a setup, the response has `recovery_codes` next to
+the `token`.
+
+The control panel settings are at `@controlpanels/tfa-settings`.
 
 ## Test the package in a Testenvironment
 

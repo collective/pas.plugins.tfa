@@ -22,8 +22,12 @@ from .helpers import sign_user_data
 from .helpers import validate_token
 from .interfaces import NEW_SECRET_KEY
 from .interfaces import OTP_CHALLENGE_KEY
+from .interfaces import RECOVERY_CODES_KEY
+from .recovery import generate_recovery_codes
 from .recovery import use_recovery_code
+from .remember import is_remember_enabled
 from .remember import is_remembered_device
+from .remember import remember_device
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
 from plone import api
@@ -136,6 +140,8 @@ class TFAPlugin(BasePlugin):
             # if "otp" in credentials:
             if credentials.get("extractor") == self.getId():
                 otp = credentials["otp"]
+                secret = user.getProperty("two_factor_authentication_secret", "")
+                completes_setup = not secret or secret.startswith("temp-")
                 if validate_token(otp, user=user) or (
                     two_factor_authentication_enabled
                     and use_recovery_code(user.getId(), otp)
@@ -144,7 +150,15 @@ class TFAPlugin(BasePlugin):
                         user.setMemberProperties(
                             mapping={"two_factor_authentication_enabled": True}
                         )
-                    return (login, login)
+                    request = self.REQUEST
+                    if completes_setup:
+                        # The @login service returns them with the token.
+                        IAnnotations(request)[RECOVERY_CODES_KEY] = (
+                            generate_recovery_codes(user.getId())
+                        )
+                    if credentials.get("remember") is True and is_remember_enabled():
+                        remember_device(request, user)
+                    return (user.getId(), login)
                 else:
                     # invalid token
                     return None

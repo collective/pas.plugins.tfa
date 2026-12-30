@@ -6,4 +6,10 @@
       />
   <include package=".services" />
 
+  <adapter
+      factory=".controlpanel.TFAControlpanel"
+      provides="plone.restapi.controlpanels.interfaces.IControlpanel"
+      name="tfa-settings"
+      />
+
 </configure>

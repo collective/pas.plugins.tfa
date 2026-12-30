@@ -1,0 +1,1 @@
+Log in as the user id instead of the login name after the code step of `@login`, so users whose login name differs from their id (for example with the email address as login) get their own properties and roles. @jladage

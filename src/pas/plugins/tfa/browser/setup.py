@@ -1,13 +1,15 @@
 from pas.plugins.tfa import _
+from pas.plugins.tfa.account import can_turn_off
+from pas.plugins.tfa.account import confirm_setup
+from pas.plugins.tfa.account import pending_secret
+from pas.plugins.tfa.account import start_setup
+from pas.plugins.tfa.account import turn_off
 from pas.plugins.tfa.helpers import get_barcode_image
 from pas.plugins.tfa.helpers import get_domain_name
-from pas.plugins.tfa.helpers import get_or_create_secret
 from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import is_tfa_required
-from pas.plugins.tfa.helpers import validate_token
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
-from pas.plugins.tfa.recovery import remove_recovery_codes
 from plone import api
 from plone.protect import CheckAuthenticator
 from Products.Five.browser import BrowserView
@@ -57,7 +59,7 @@ class SetupView(BrowserView):
 
     @property
     def can_disable(self):
-        return self.active and not self.required
+        return can_turn_off(self.member)
 
     @property
     def recovery_codes_left(self):
@@ -75,45 +77,25 @@ class SetupView(BrowserView):
         )
 
     def start_setup(self):
-        if self.active:
-            return
-        self.secret = get_or_create_secret(self.member, overwrite=True, prefix="temp-")
+        self.secret = start_setup(self.member)
 
     def verify(self, code):
-        stored = self.member.getProperty("two_factor_authentication_secret", "")
-        if self.active or not stored or not stored.startswith("temp-"):
-            return False
-        secret = stored.removeprefix("temp-")
-        if not validate_token(code.strip(), user=self.member, user_secret=secret):
-            self.secret = secret
+        if not confirm_setup(self.member, code):
+            self.secret = pending_secret(self.member)
             self.message(_("The code is not valid. Enter the current code."), "error")
             return False
-        self.member.setMemberProperties(
-            mapping={
-                "two_factor_authentication_secret": secret,
-                "two_factor_authentication_enabled": True,
-            }
-        )
         self.message(_("Two-factor authentication is on."))
         return True
 
     def disable(self, code):
         if not self.can_disable:
             return False
-        stored = self.member.getProperty("two_factor_authentication_secret")
-        if not validate_token(code.strip(), user=self.member, user_secret=stored):
+        if not turn_off(self.member, code):
             self.message(
                 _("The code is not valid. Two-factor authentication is still on."),
                 "error",
             )
             return False
-        self.member.setMemberProperties(
-            mapping={
-                "two_factor_authentication_secret": "",
-                "two_factor_authentication_enabled": False,
-            }
-        )
-        remove_recovery_codes(self.member.getId())
         self.message(_("Two-factor authentication is off."))
         return True
 
