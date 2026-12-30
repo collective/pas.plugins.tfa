@@ -1,6 +1,6 @@
 """Installer for the pas.plugins.tfa package."""
 
-from setuptools import find_packages
+from setuptools import find_namespace_packages
 from setuptools import setup
 
 
@@ -45,8 +45,7 @@ setup(
         # 'Documentation': 'https://pas.plugins.tfa.readthedocs.io/en/latest/',
     },
     license="GPL version 2",
-    packages=find_packages("src", exclude=["ez_setup"]),
-    namespace_packages=["pas", "pas.plugins"],
+    packages=find_namespace_packages("src", exclude=["ez_setup"]),
     package_dir={"": "src"},
     include_package_data=True,
     zip_safe=False,
