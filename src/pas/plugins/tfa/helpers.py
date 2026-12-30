@@ -273,6 +273,10 @@ def validate_token(token, user=None, user_secret=None, interval=30):
         else:
             user_secret_temp = False
 
+    if not user_secret:
+        # No secret set up yet: no token can be valid.
+        return False
+
     # TODO: il token va validato secondo l'algoritmo definito dal 'device' impostato
     # per l'user per gli SMS  si potrebbe eventualmente pensare di usare HOTP al posto
     # di TOTP, per ovviare al problema del tempo di validità del token
