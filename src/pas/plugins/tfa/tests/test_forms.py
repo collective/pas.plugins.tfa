@@ -145,6 +145,35 @@ class TestFunctionalForms(FunctionalBase):
 
         self.assertIn("Welcome! You are now logged in.", browser.contents)
 
+    def test_tfaform_no_redirect_outside_site(self):
+        from pas.plugins.tfa.helpers import get_or_create_secret
+
+        import pyotp
+
+        member = self._getMember(TEST_USER_NAME)
+        secret = get_or_create_secret(member)
+
+        for came_from, expected in (
+            ("https://evil.example/", self.portal.absolute_url()),
+            (
+                f"{self.portal.absolute_url()}/news?a=1&b=2",
+                f"{self.portal.absolute_url()}/news?a=1&b=2",
+            ),
+        ):
+            browser = self._anon_browser()
+            browser.open(f"{self.portal.absolute_url()}/login")
+            browser.getControl(name="__ac_name").value = TEST_USER_NAME
+            browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+            browser.getControl(name="came_from").value = came_from
+            browser.getControl(name="buttons.login").click()
+
+            browser.getControl(name="form.widgets.token").value = pyotp.TOTP(
+                secret
+            ).now()
+            browser.followRedirects = False
+            browser.getControl(name="form.buttons.verify").click()
+            self.assertEqual(expected, browser.headers["Location"])
+
     def test_tfaddform_needs_signature(self):
         # Without the signed URL from the login step, the QR code
         # (which contains the secret) must not be shown.
