@@ -304,19 +304,25 @@ def validate_token(token, user=None, user_secret=None, interval=30):
     validation_result = totp.verify(token)
     logger.debug("validate_token: %s", validation_result)
     if validation_result and user is not None:
-        validation_result = accept_timecode(user.getId(), totp.timecode(datetime.now()))
+        validation_result = accept_timecode(
+            user.getId(), totp.timecode(datetime.now()), user_secret
+        )
     if user_secret_temp and validation_result:
         user.setMemberProperties({"two_factor_authentication_secret": user_secret})
     return validation_result
 
 
-def accept_timecode(user_id, timecode):
+def accept_timecode(user_id, timecode, secret=""):
     """
     Accept each code only once: refuse a time step at or before the last
-    one used by this user. The last used time steps are kept on the plugin.
+    one used by this user with this secret. The last used time step is kept
+    on the plugin, with a hash of the secret: a code from a new secret (a
+    reset of 2FA) is accepted in the same time step as the last code of the
+    old one.
 
     :param string user_id:
     :param int timecode:
+    :param string secret:
     :return bool:
     """
     from .setuphandlers import PLUGIN_ID
@@ -327,9 +333,14 @@ def accept_timecode(user_id, timecode):
     used = getattr(plugin, "_used_timecodes", None)
     if used is None:
         used = plugin._used_timecodes = OOBTree()
-    if used.get(user_id, -1) >= timecode:
+    fingerprint = hashlib.sha256(secret.encode()).hexdigest()[:16]
+    last = used.get(user_id)
+    if isinstance(last, int):
+        # Stored before the hash of the secret was kept.
+        last = (fingerprint, last)
+    if last is not None and last[0] == fingerprint and last[1] >= timecode:
         return False
-    used[user_id] = timecode
+    used[user_id] = (fingerprint, timecode)
     return True
 
 
