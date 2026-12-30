@@ -59,6 +59,19 @@
                 action request/getURL;
               "
         >
+          <div class="mb-3">
+            <label class="form-label"
+                   for="tfa-reset-code"
+                   i18n:translate=""
+            >To reset two-factor authentication, enter the code from your authenticator app, or a recovery code if you lost your phone</label>
+            <input class="form-control"
+                   id="tfa-reset-code"
+                   autocomplete="one-time-code"
+                   name="code"
+                   required
+                   type="text"
+            />
+          </div>
           <button class="btn btn-secondary"
                   name="form.buttons.setup"
                   type="submit"

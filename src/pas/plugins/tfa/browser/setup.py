@@ -39,7 +39,7 @@ class SetupView(BrowserView):
         if self.request.method == "POST":
             CheckAuthenticator(self.request)
             if "form.buttons.setup" in form:
-                self.start_setup()
+                self.start_setup(form.get("code", ""))
             elif "form.buttons.verify" in form:
                 if self.verify(form.get("code", "")):
                     self.new_recovery_codes()
@@ -82,8 +82,14 @@ class SetupView(BrowserView):
             self.member.getId(), get_domain_name(self.request), self.secret
         )
 
-    def start_setup(self):
-        self.secret = start_setup(self.member)
+    def start_setup(self, code):
+        reset = self.can_reset
+        self.secret = start_setup(self.member, code)
+        if reset and not self.secret:
+            self.message(
+                _("The code is not valid. Two-factor authentication is not reset."),
+                "error",
+            )
 
     def verify(self, code):
         reset = self.active

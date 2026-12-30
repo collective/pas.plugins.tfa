@@ -97,7 +97,11 @@ class TestTFAService(SetupBase):
         self.set_tfa(True, old)
         self.set_policy("required")
         auth = self.token(old)
-        new = self.api("POST", "@tfa/setup", auth=auth).json()["secret"]
+        response = self.api("POST", "@tfa/setup", {"code": "000000"}, auth=auth)
+        self.assertEqual(response.status_code, 400)
+        code = pyotp.TOTP(old).now()
+        response = self.api("POST", "@tfa/setup", {"code": code}, auth=auth)
+        new = response.json()["secret"]
         self.assertNotEqual(new, old)
         self.assertEqual(self.stored(), (True, old))
 

@@ -6,6 +6,7 @@ from .helpers import has_tfa
 from .helpers import is_tfa_required
 from .helpers import validate_token
 from .recovery import remove_recovery_codes
+from .recovery import use_recovery_code
 
 import pyotp
 
@@ -23,14 +24,29 @@ def can_reset(user):
     return has_tfa(user) and is_tfa_required()
 
 
-def start_setup(user):
-    """Store a new secret and return it; None when 2FA is on and can't be reset.
+def valid_current_code(user, code):
+    """A code from the current authenticator app, or a recovery code (used up)."""
+    code = code.strip()
+    if not code:
+        return False
+    stored = user.getProperty("two_factor_authentication_secret")
+    return validate_token(code, user=user, user_secret=stored) or use_recovery_code(
+        user.getId(), code
+    )
+
+
+def start_setup(user, code=""):
+    """Store a new secret and return it; None when 2FA is on and can't be reset,
+    or the code for a reset is not valid.
 
     The secret is used to log in only after ``confirm_setup``. Until then,
     a user without 2FA has a temporary secret, and a user who resets 2FA
-    keeps logging in with the current one.
+    keeps logging in with the current one. A reset needs a valid code from
+    the current app, or a recovery code for a lost phone.
     """
     if can_reset(user):
+        if not valid_current_code(user, code):
+            return None
         secret = pyotp.random_base32()
         user.setMemberProperties(mapping={NEW_SECRET: secret})
         return secret

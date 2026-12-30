@@ -1,5 +1,6 @@
 """``@tfa``: the logged-in user's 2FA, for frontends such as Volto."""
 
+from pas.plugins.tfa.account import can_reset
 from pas.plugins.tfa.account import can_turn_off
 from pas.plugins.tfa.account import confirm_setup
 from pas.plugins.tfa.account import start_setup
@@ -65,7 +66,10 @@ class TFAPost(Service):
         return {"error": {"type": type, "message": message}}
 
     def setup(self):
-        secret = start_setup(self.user)
+        reset = can_reset(self.user)
+        secret = start_setup(self.user, self.code)
+        if secret is None and reset:
+            return self.error(400, "Bad Request", "The code is not valid.")
         if secret is None:
             return self.error(
                 400,

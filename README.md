@@ -76,7 +76,8 @@ whether 2FA is:
 - *Required*: a user without 2FA who logs in with a correct password gets the
   QR code and can't continue until a valid code is entered. Users can't turn
   2FA off; "Reset 2FA" sets it up again with a new key, for a new phone or
-  authenticator app. The current key keeps working until a valid code from the
+  authenticator app. It needs a code from the current app, or a recovery code
+  for a lost phone. The current key keeps working until a valid code from the
   new one is entered.
 
 The control panel also has "Allow users to remember a device for 30 days"
@@ -118,7 +119,7 @@ For the logged-in user (permission "Set own properties"):
 | Request | Body | Response |
 | --- | --- | --- |
 | `GET @tfa` | | `enabled`, `required`, `can_turn_off`, `recovery_codes_left`, `remember_device` |
-| `POST @tfa/setup` | | `qr_code` (`otpauth://` URI) and `secret`; 2FA stays off. With 2FA on and required: a reset, the current key works until `@tfa/verify` |
+| `POST @tfa/setup` | `code` (reset only) | `qr_code` (`otpauth://` URI) and `secret`; 2FA stays off. With 2FA on and required: a reset, which needs a current or recovery `code`; the current key works until `@tfa/verify` |
 | `POST @tfa/verify` | `code` | switches 2FA on, or to the new key; `recovery_codes` |
 | `POST @tfa/disable` | `code` | switches 2FA off (204); 403 when 2FA is required |
 | `POST @tfa/recovery-codes` | | a new set of `recovery_codes` |
