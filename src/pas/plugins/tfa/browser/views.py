@@ -17,7 +17,10 @@ from Products.statusmessages.interfaces import IStatusMessage
 from z3c.form import button
 from z3c.form import field
 from z3c.form import form
+from zope.i18n import translate
 from zope.schema import TextLine
+
+import html
 
 
 class ITokenForm(model.Schema):
@@ -177,13 +180,16 @@ class TokenFormAddView(FormWrapper):
 
     @property
     def barcode(self):
-
+        # Only show the secret to someone who just passed the password step:
+        # the login redirect signs the URL for that user.
         login = self.request.get("login", "")
-
-        if login:
-            user = api.user.get(username=login)
-        else:
-            user = api.user.get_current()
+        user = api.user.get(username=login) if login else None
+        if user is None or not validate_user_data(self.request, user).result:
+            msg = translate(
+                _("This link is invalid or has expired. Please log in again."),
+                context=self.request,
+            )
+            return f'<p class="alert alert-danger">{html.escape(msg)}</p>'
 
         secret = get_or_create_secret(user, prefix="temp-")
 

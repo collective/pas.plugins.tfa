@@ -173,3 +173,25 @@ class TestFunctionalForms(FunctionalBase):
             browser.followRedirects = False
             browser.getControl(name="form.buttons.verify").click()
             self.assertEqual(expected, browser.headers["Location"])
+
+    def test_tfaddform_needs_signature(self):
+        # Without the signed URL from the login step, the QR code
+        # (which contains the secret) must not be shown.
+        browser = self._anon_browser()
+        url = f"{self.portal.absolute_url()}/@@tfa-add?login={TEST_USER_NAME}"
+        browser.open(url)
+        self.assertNotIn("data:image/png", browser.contents)
+        self.assertIn("This link is invalid or has expired", browser.contents)
+
+        browser.open(f"{url}&valid_until=9999999999&signature=forged")
+        self.assertNotIn("data:image/png", browser.contents)
+        self.assertIn("This link is invalid or has expired", browser.contents)
+
+    def test_tfaddform_shows_qr_code_after_login(self):
+        browser = self._anon_browser()
+        browser.open(f"{self.portal.absolute_url()}/login")
+        browser.getControl(name="__ac_name").value = TEST_USER_NAME
+        browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+        browser.getControl(name="buttons.login").click()
+        self.assertIn("@@tfa-add", browser.url)
+        self.assertIn("data:image/png", browser.contents)

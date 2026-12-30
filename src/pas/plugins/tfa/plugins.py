@@ -18,6 +18,7 @@ from .helpers import get_domain_name
 from .helpers import get_or_create_secret
 from .helpers import sign_user_data
 from .helpers import validate_token
+from .helpers import validate_user_data
 from .interfaces import OTP_CHALLENGE_KEY
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
@@ -34,6 +35,7 @@ from Products.PluggableAuthService.PluggableAuthService import (
 from Products.PluggableAuthService.PluggableAuthService import reraise
 from Products.PluggableAuthService.plugins.BasePlugin import BasePlugin
 from Products.PluggableAuthService.utils import classImplements
+from urllib.parse import parse_qsl
 from urllib.parse import quote
 from zope.annotation.interfaces import IAnnotations
 
@@ -86,7 +88,7 @@ class TFAPlugin(BasePlugin):
         except DeserializationError:
             return {}
         if creds:
-            if "otp" in creds and "login" in creds:
+            if "otp" in creds and "login" in creds and "signature" in creds:
                 return creds
         return {}
 
@@ -126,6 +128,15 @@ class TFAPlugin(BasePlugin):
         if two_factor_authentication_enabled:
             # if "otp" in credentials:
             if credentials.get("extractor") == self.getId():
+                # The signature proves that the password step was passed
+                # shortly before: a code alone is not enough to log in.
+                signed = dict(
+                    parse_qsl(str(credentials.get("signature", "")).lstrip("?"))
+                )
+                if signed.get("login") != user.getUserId():
+                    return None
+                if not validate_user_data(request=signed, user=user).result:
+                    return None
                 if validate_token(credentials["otp"], user=user):
                     return (login, login)
                 else:
