@@ -42,8 +42,7 @@ def sign_url(login, secret_key, lifetime=SIGNATURE_LIFETIME, url=""):
     valid_until = int(time.time()) + lifetime
     signature = sign_data(secret_key=secret_key, login=login, valid_until=valid_until)
     logger.debug(
-        "S Signature: %s %s %s => %s",
-        secret_key,
+        "S Signature: %s %s => %s",
         login,
         valid_until,
         signature,
@@ -53,9 +52,8 @@ def sign_url(login, secret_key, lifetime=SIGNATURE_LIFETIME, url=""):
         f"{url}{sep}login={login}&valid_until={valid_until}&signature={signature}"
     )
     logger.debug(
-        "Signed URL: %s %s %s %s => %s",
+        "Signed URL: %s %s %s => %s",
         login,
-        secret_key,
         lifetime,
         url,
         signed_url,
@@ -195,8 +193,7 @@ def validate_user_data(request, user):
             secret_key=user_secret, login=login, valid_until=valid_until
         )
         logger.debug(
-            "V Signature: %s %s %s => %s",
-            user_secret,
+            "V Signature: %s %s => %s",
             login,
             valid_until,
             signature,
@@ -277,9 +274,7 @@ def validate_token(token, user=None, user_secret=None, interval=30):
     # per l'user per gli SMS  si potrebbe eventualmente pensare di usare HOTP al posto
     # di TOTP, per ovviare al problema del tempo di validità del token
     validation_result = pyotp.TOTP(user_secret, interval=interval).verify(token)
-    logger.debug(
-        "validate_token: token: %s %s %s", user_secret, token, validation_result
-    )
+    logger.debug("validate_token: %s", validation_result)
     if user_secret_temp and validation_result:
         user.setMemberProperties({"two_factor_authentication_secret": user_secret})
     return validation_result
