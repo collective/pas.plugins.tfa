@@ -1,4 +1,5 @@
 from pas.plugins.tfa.interfaces import ITFASettings
+from pas.plugins.tfa.setuphandlers import PLUGIN_ID
 from pas.plugins.tfa.tests.base import FunctionalBase
 from plone import api
 from plone.app.testing import setRoles
@@ -42,6 +43,26 @@ class SetupBase(FunctionalBase):
         browser.getControl(name="__ac_name").value = TEST_USER_NAME
         browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
         browser.getControl(name="buttons.login").click()
+
+    def forget_used_codes(self):
+        """Each code is accepted once: forget the codes used earlier in the
+        test, so the next step can use a code of the same time step."""
+        plugin = self.portal.acl_users[PLUGIN_ID]
+        getattr(plugin, "_used_timecodes", {}).pop(TEST_USER_ID, None)
+        transaction.commit()
+
+    def password_step(self):
+        """The password step of ``@login``: the code step to take next,
+        with the signature to send back with the code."""
+        import requests
+
+        response = requests.post(
+            f"{self.portal_url}/@login",
+            headers={"Accept": "application/json"},
+            json={"login": TEST_USER_NAME, "password": TEST_USER_PASSWORD},
+        )
+        transaction.commit()
+        return response.json()
 
 
 class TestSetupView(SetupBase):
@@ -190,7 +211,11 @@ class TestRequired(SetupBase):
         response = requests.post(
             f"{self.portal_url}/@login",
             headers={"Accept": "application/json"},
-            json={"login": TEST_USER_NAME, "otp": pyotp.TOTP(secret).now()},
+            json={
+                "login": TEST_USER_NAME,
+                "otp": pyotp.TOTP(secret).now(),
+                "signature": data["signature"],
+            },
         )
         transaction.commit()
         self.assertIn("token", response.json())

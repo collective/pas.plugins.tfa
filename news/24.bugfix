@@ -1,0 +1,1 @@
+Only show the QR code on @@tfa-add with the signed URL from the login step. Before, anyone could see the secret of any user. @jladage

@@ -59,6 +59,7 @@ class ServiceEndpointLoginFunctionalTest(FunctionalBase):
         # extract the secret
         data = json.loads(response.text)
         secret = self._extract_secret(data.get("qr_code"))
+        signature = data.get("signature")
 
         # get the current otp token
         otp = pyotp.TOTP(secret).now()
@@ -67,7 +68,49 @@ class ServiceEndpointLoginFunctionalTest(FunctionalBase):
         response = requests.post(
             f"{self.portal.absolute_url()}/@login",
             headers={"Accept": "application/json"},
-            json={"login": TEST_USER_NAME, "otp": otp},
+            json={"login": TEST_USER_NAME, "otp": otp, "signature": signature},
         )
         transaction.commit()
         self.assertIn("token", response.text)
+
+    def test_login_with_otp_needs_signature(self):
+        import json
+        import pyotp
+        import requests
+
+        member = self._getMember(TEST_USER_NAME)
+        member.setMemberProperties(mapping={"two_factor_authentication_enabled": True})
+        transaction.commit()
+
+        # password step: get the secret and the signature
+        response = requests.post(
+            f"{self.portal.absolute_url()}/@login",
+            headers={"Accept": "application/json"},
+            json={"login": TEST_USER_NAME, "password": TEST_USER_PASSWORD},
+        )
+        transaction.commit()
+        data = json.loads(response.text)
+        secret = self._extract_secret(data.get("qr_code"))
+        self.assertIn("signature=", data.get("signature"))
+
+        # A valid code alone does not log in, without the password step.
+        for extra in ({}, {"signature": "?login=x&valid_until=9999999999&signature=x"}):
+            response = requests.post(
+                f"{self.portal.absolute_url()}/@login",
+                headers={"Accept": "application/json"},
+                json={
+                    "login": TEST_USER_NAME,
+                    "otp": pyotp.TOTP(secret).now(),
+                    **extra,
+                },
+            )
+            transaction.commit()
+            self.assertNotIn("token", response.text)
+
+        # A valid code alone does not authenticate any other request either.
+        response = requests.post(
+            f"{self.portal.absolute_url()}/@@personal-information",
+            json={"login": TEST_USER_NAME, "otp": pyotp.TOTP(secret).now()},
+            allow_redirects=False,
+        )
+        self.assertNotEqual(200, response.status_code)
