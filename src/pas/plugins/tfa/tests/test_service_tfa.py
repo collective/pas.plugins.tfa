@@ -219,9 +219,19 @@ class TestProfile(SetupBase):
         response = self.api(
             "GET", "@userschema", auth=(SITE_OWNER_NAME, SITE_OWNER_PASSWORD)
         )
-        self.assertIn(
-            "two_factor_authentication_enabled", response.json()["properties"]
-        )
+        properties = response.json()["properties"]
+        self.assertIn("two_factor_authentication_enabled", properties)
+        self.assertNotIn("two_factor_authentication_secret", properties)
+
+    def test_admin_does_not_get_key(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        admin = (SITE_OWNER_NAME, SITE_OWNER_PASSWORD)
+        user = self.api("GET", f"@users/{TEST_USER_ID}", auth=admin).json()
+        self.assertEqual(user["two_factor_authentication_enabled"], True)
+        self.assertNotIn("two_factor_authentication_secret", user)
+        response = self.api("GET", "@users", auth=admin)
+        self.assertNotIn(secret, response.text)
 
     def test_save_profile(self):
         auth = (TEST_USER_NAME, TEST_USER_PASSWORD)

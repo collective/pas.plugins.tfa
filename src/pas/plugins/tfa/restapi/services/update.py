@@ -13,6 +13,8 @@ ENABLED = "two_factor_authentication_enabled"
 SECRET = "two_factor_authentication_secret"
 OTP = "two_factor_authentication_otp"
 TFA_PROPERTIES = (ENABLED, SECRET, NEW_SECRET)
+# Never in a response: with the key, anyone can make valid codes.
+SECRETS = (SECRET, NEW_SECRET)
 
 
 class UsersPatch(UsersPatchBase):

@@ -1,0 +1,1 @@
+The REST API no longer shows the authenticator key: `GET @users` returned it to everyone who can manage users, and `@userschema` listed it, so Volto showed it in the user forms of admins. @jladage
