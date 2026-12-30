@@ -10,6 +10,7 @@ from zope.i18n import translate
 
 import base64
 import hashlib
+import hmac
 import pyotp
 import qrcode
 import time
@@ -17,13 +18,11 @@ import time
 SIGNATURE_LIFETIME = 600
 
 
-def sign_data(**kwargs):
-    if kwargs.get("secret_key"):
-        kwargs["secret_key"] = kwargs["secret_key"].replace("temp-", "")
-    signature = hashlib.sha256(
-        "&".join(f"{k}={v}" for k, v in sorted(kwargs.items())).encode()
-    ).hexdigest()
-    return signature
+def sign_data(secret_key="", **kwargs):
+    """HMAC-SHA256 of the sorted keyword arguments, keyed with secret_key."""
+    secret_key = secret_key.replace("temp-", "")
+    message = "&".join(f"{k}={v}" for k, v in sorted(kwargs.items()))
+    return hmac.new(secret_key.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
 def sign_url(login, secret_key, lifetime=SIGNATURE_LIFETIME, url=""):
@@ -183,8 +182,11 @@ def validate_user_data(request, user):
     else:
         user_secret_temp = False
     login = request.get("login")
-    valid_until = int(request.get("valid_until"))
     reason = []
+    try:
+        valid_until = int(request.get("valid_until"))
+    except (TypeError, ValueError):
+        return SignatureValidationResult(result=False, reason=["missing data"])
     if valid_until < int(time.time()):
         reason.append("token expired")
         result = False
@@ -199,7 +201,9 @@ def validate_user_data(request, user):
             valid_until,
             signature,
         )
-        if signature == request.get("signature"):
+        if hmac.compare_digest(
+            signature.encode(), str(request.get("signature", "")).encode()
+        ):
             if user_secret_temp:
                 user.setMemberProperties(
                     {"two_factor_authentication_secret": user_secret}
@@ -327,7 +331,8 @@ def get_barcode_image(username, domain, secret):
     """
 
     url = f"otpauth://totp/{username}@{domain}?secret={secret}"
-    image = qrcode.make(url)
+    # box_size 8 instead of the default 10: 20% smaller, still easy to scan
+    image = qrcode.make(url, box_size=8)
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     img_str = base64.b64encode(buffer.getvalue())

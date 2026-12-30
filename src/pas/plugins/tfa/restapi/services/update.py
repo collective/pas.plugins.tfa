@@ -26,6 +26,6 @@ class UsersPatch(UsersPatchBase):
         #
         # user.setMemberProperties(mapping={key: value}, force_empty=True) fails
         # if a key not in properties
-        del data["two_factor_authentication_otp"]
+        data.pop("two_factor_authentication_otp", None)
         self.request.set("BODY", json.dumps(data))
         return super().reply()
