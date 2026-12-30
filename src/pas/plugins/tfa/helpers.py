@@ -325,7 +325,8 @@ def get_barcode_image(username, domain, secret):
     """
 
     url = f"otpauth://totp/{username}@{domain}?secret={secret}"
-    image = qrcode.make(url)
+    # box_size 8 instead of the default 10: 20% smaller, still easy to scan
+    image = qrcode.make(url, box_size=8)
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     img_str = base64.b64encode(buffer.getvalue())
