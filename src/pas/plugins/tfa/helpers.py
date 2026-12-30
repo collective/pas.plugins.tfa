@@ -185,8 +185,11 @@ def validate_user_data(request, user):
     else:
         user_secret_temp = False
     login = request.get("login")
-    valid_until = int(request.get("valid_until"))
     reason = []
+    try:
+        valid_until = int(request.get("valid_until"))
+    except (TypeError, ValueError):
+        return SignatureValidationResult(result=False, reason=["missing data"])
     if valid_until < int(time.time()):
         reason.append("token expired")
         result = False
