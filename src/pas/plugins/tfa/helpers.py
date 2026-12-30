@@ -14,7 +14,6 @@ import pyotp
 import qrcode
 import time
 
-
 SIGNATURE_LIFETIME = 600
 
 
@@ -77,8 +76,7 @@ def get_or_create_secret(user=None, overwrite=False, prefix=""):
     if not overwrite:
         secret = user.getProperty("two_factor_authentication_secret", None)
         if isinstance(secret, str) and secret:
-            if secret.startswith(prefix):
-                secret = secret[len(prefix) :]  # noqa
+            secret = secret.removeprefix(prefix)
             return secret
     secret = pyotp.random_base32()
     user.setMemberProperties(
@@ -269,6 +267,10 @@ def validate_token(token, user=None, user_secret=None, interval=30):
             user_secret_temp = True
         else:
             user_secret_temp = False
+
+    if not user_secret:
+        # No secret set up yet: no token can be valid.
+        return False
 
     # TODO: il token va validato secondo l'algoritmo definito dal 'device' impostato
     # per l'user per gli SMS  si potrebbe eventualmente pensare di usare HOTP al posto
