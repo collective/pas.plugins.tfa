@@ -1,0 +1,1 @@
+Fix the error on every PATCH @users request without two_factor_authentication_otp, such as a normal profile update. @jladage

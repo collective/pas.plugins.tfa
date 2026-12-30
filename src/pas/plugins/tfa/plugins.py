@@ -18,6 +18,7 @@ from .helpers import get_domain_name
 from .helpers import get_or_create_secret
 from .helpers import sign_user_data
 from .helpers import validate_token
+from .helpers import validate_user_data
 from .interfaces import OTP_CHALLENGE_KEY
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
@@ -34,6 +35,8 @@ from Products.PluggableAuthService.PluggableAuthService import (
 from Products.PluggableAuthService.PluggableAuthService import reraise
 from Products.PluggableAuthService.plugins.BasePlugin import BasePlugin
 from Products.PluggableAuthService.utils import classImplements
+from urllib.parse import parse_qsl
+from urllib.parse import quote
 from zope.annotation.interfaces import IAnnotations
 
 manage_addTwoFactorAutenticationPluginForm = PageTemplateFile(
@@ -85,7 +88,7 @@ class TFAPlugin(BasePlugin):
         except DeserializationError:
             return {}
         if creds:
-            if "otp" in creds and "login" in creds:
+            if "otp" in creds and "login" in creds and "signature" in creds:
                 return creds
         return {}
 
@@ -125,6 +128,15 @@ class TFAPlugin(BasePlugin):
         if two_factor_authentication_enabled:
             # if "otp" in credentials:
             if credentials.get("extractor") == self.getId():
+                # The signature proves that the password step was passed
+                # shortly before: a code alone is not enough to log in.
+                signed = dict(
+                    parse_qsl(str(credentials.get("signature", "")).lstrip("?"))
+                )
+                if signed.get("login") != user.getUserId():
+                    return None
+                if not validate_user_data(request=signed, user=user).result:
+                    return None
                 if validate_token(credentials["otp"], user=user):
                     return (login, login)
                 else:
@@ -240,12 +252,16 @@ class TFAPlugin(BasePlugin):
                     # TODO: instead of creating a temporary secret, send the signed secret in the response
                     # and verify it later (?)
                     # FIX: if I start to add a new secret, the old one is lost
+                    # Keep the new secret temporary until the user enters a
+                    # valid code, so closing the QR code page doesn't lock
+                    # them out.
+                    get_or_create_secret(user, prefix="temp-")
                     signed_url = sign_user_data(
                         request=request, user=user, url="@@tfa-add"
                     )
                 came_from = request.get("came_from", "")
                 if came_from:
-                    signed_url = f"{signed_url}&next_url={came_from}"
+                    signed_url = f"{signed_url}&next_url={quote(came_from)}"
 
                 # XXX: an error status message is needed if using the login popup,
                 # otherwise it is automatically closed
