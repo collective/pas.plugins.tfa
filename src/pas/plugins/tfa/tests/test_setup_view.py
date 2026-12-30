@@ -77,6 +77,7 @@ class TestSetupView(SetupBase):
         browser.getControl(name="form.buttons.verify").click()
         self.assertIn("Two-factor authentication is on.", browser.contents)
         self.assertEqual(self.stored(), (True, secret))
+        browser.getControl(name="form.buttons.continue").click()
         self.assertIn("Turn off 2FA", browser.contents)
 
     def test_leaving_setup_keeps_2fa_off(self):

@@ -22,6 +22,7 @@ from .helpers import sign_user_data
 from .helpers import validate_token
 from .interfaces import NEW_SECRET_KEY
 from .interfaces import OTP_CHALLENGE_KEY
+from .recovery import use_recovery_code
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
 from plone import api
@@ -133,7 +134,11 @@ class TFAPlugin(BasePlugin):
         if two_factor_authentication_enabled or setup_required:
             # if "otp" in credentials:
             if credentials.get("extractor") == self.getId():
-                if validate_token(credentials["otp"], user=user):
+                otp = credentials["otp"]
+                if validate_token(otp, user=user) or (
+                    two_factor_authentication_enabled
+                    and use_recovery_code(user.getId(), otp)
+                ):
                     if setup_required:
                         user.setMemberProperties(
                             mapping={"two_factor_authentication_enabled": True}

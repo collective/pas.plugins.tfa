@@ -10,39 +10,45 @@
 
   <metal:block fill-slot="content-core">
 
-    <p i18n:translate="">Please scan the Barcode with your TOTP App and enter the verification code in the form</p>
+    <tal:codes condition="view/form_instance/recovery_codes">
+      <tal:block replace="structure view/form_instance/recovery_codes" />
+    </tal:codes>
 
-    <!-- render the barcode image-->
-    <tal:block content="structure python:view.barcode" />
+    <tal:setup condition="not:view/form_instance/recovery_codes">
+      <p i18n:translate="">Please scan the Barcode with your TOTP App and enter the verification code in the form</p>
 
-    <!-- the verification form-->
-    <form enctype="multipart/form-data"
-          tal:attributes="
-            id view/form_instance/id;
-            action view/form_instance/action;
-            method view/form_instance/method;
-          "
-    >
+      <!-- render the barcode image-->
+      <tal:block content="structure python:view.barcode" />
 
-      <tal:field tal:replace="structure view/form_instance/widgets/token/@@ploneform-render-widget" />
-
-      <div class="formControls"
-           tal:condition="view/form_instance/actions/values|nothing"
+      <!-- the verification form-->
+      <form enctype="multipart/form-data"
+            tal:attributes="
+              id view/form_instance/id;
+              action view/form_instance/action;
+              method view/form_instance/method;
+            "
       >
 
-        <tal:block repeat="action view/form_instance/actions/values">
-          <input type="submit"
-                 tal:replace="structure action/render"
-          />
-        </tal:block>
+        <tal:field tal:replace="structure view/form_instance/widgets/token/@@ploneform-render-widget" />
 
-      </div>
+        <div class="formControls"
+             tal:condition="view/form_instance/actions/values|nothing"
+        >
 
-      <tal:block tal:condition="view/form_instance/enableCSRFProtection|nothing"
-                 tal:replace="structure context/@@authenticator/authenticator"
-      />
+          <tal:block repeat="action view/form_instance/actions/values">
+            <input type="submit"
+                   tal:replace="structure action/render"
+            />
+          </tal:block>
 
-    </form>
+        </div>
+
+        <tal:block tal:condition="view/form_instance/enableCSRFProtection|nothing"
+                   tal:replace="structure context/@@authenticator/authenticator"
+        />
+
+      </form>
+    </tal:setup>
 
   </metal:block>
 

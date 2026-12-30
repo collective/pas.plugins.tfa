@@ -5,10 +5,14 @@ from pas.plugins.tfa.helpers import get_or_create_secret
 from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import is_tfa_required
 from pas.plugins.tfa.helpers import validate_token
+from pas.plugins.tfa.recovery import count_recovery_codes
+from pas.plugins.tfa.recovery import generate_recovery_codes
+from pas.plugins.tfa.recovery import remove_recovery_codes
 from plone import api
 from plone.protect import CheckAuthenticator
 from Products.Five.browser import BrowserView
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
+from zope.component import getMultiAdapter
 
 
 class SetupView(BrowserView):
@@ -22,6 +26,8 @@ class SetupView(BrowserView):
 
     # The new secret, while the QR code is shown.
     secret = None
+    # A new set of recovery codes, rendered once.
+    recovery_codes = None
 
     def __call__(self):
         self.member = api.user.get_current()
@@ -32,7 +38,10 @@ class SetupView(BrowserView):
                 self.start_setup()
             elif "form.buttons.verify" in form:
                 if self.verify(form.get("code", "")):
-                    return self.redirect()
+                    self.new_recovery_codes()
+            elif "form.buttons.recovery" in form:
+                if self.active:
+                    self.new_recovery_codes()
             elif "form.buttons.disable" in form:
                 if self.disable(form.get("code", "")):
                     return self.redirect()
@@ -49,6 +58,15 @@ class SetupView(BrowserView):
     @property
     def can_disable(self):
         return self.active and not self.required
+
+    @property
+    def recovery_codes_left(self):
+        return count_recovery_codes(self.member.getId())
+
+    def new_recovery_codes(self):
+        codes = generate_recovery_codes(self.member.getId())
+        view = getMultiAdapter((self.context, self.request), name="tfa-recovery-codes")
+        self.recovery_codes = view.render(codes, next_url=self.request.getURL())
 
     @property
     def barcode(self):
@@ -95,6 +113,7 @@ class SetupView(BrowserView):
                 "two_factor_authentication_enabled": False,
             }
         )
+        remove_recovery_codes(self.member.getId())
         self.message(_("Two-factor authentication is off."))
         return True
 

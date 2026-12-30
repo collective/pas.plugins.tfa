@@ -7,6 +7,9 @@ from pas.plugins.tfa.helpers import get_domain_name
 from pas.plugins.tfa.helpers import get_or_create_secret
 from pas.plugins.tfa.helpers import validate_token
 from pas.plugins.tfa.helpers import validate_user_data
+from pas.plugins.tfa.recovery import count_recovery_codes
+from pas.plugins.tfa.recovery import generate_recovery_codes
+from pas.plugins.tfa.recovery import use_recovery_code
 from plone import api
 from plone.autoform.form import AutoExtensibleForm
 from plone.supermodel import model
@@ -17,6 +20,7 @@ from Products.statusmessages.interfaces import IStatusMessage
 from z3c.form import button
 from z3c.form import field
 from z3c.form import form
+from zope.component import getMultiAdapter
 from zope.schema import TextLine
 
 
@@ -107,6 +111,9 @@ class TokenForm(AutoExtensibleForm, form.Form):
         valid_token = validate_token(token, user=user)
         # self.context.plone_log(valid_token)
         # self.context.plone_log(token)
+        used_recovery_code = False
+        if not valid_token and user is not None and self.accept_recovery_codes:
+            valid_token = used_recovery_code = use_recovery_code(user.getId(), token)
 
         if valid_token:
             if user is not None:
@@ -118,16 +125,37 @@ class TokenForm(AutoExtensibleForm, form.Form):
             )
             msg = PMF("Welcome! You are now logged in.")
             IStatusMessage(self.request).addStatusMessage(msg, "info")
+            if used_recovery_code:
+                msg = _(
+                    "You logged in with a recovery code. You have ${count} "
+                    "left; make new ones on the Two-factor authentication page.",
+                    mapping={"count": count_recovery_codes(user.getId())},
+                )
+                IStatusMessage(self.request).addStatusMessage(msg, "warning")
             context_url = self.context.absolute_url()
             redirect_url = self.request.get("next_url", context_url)
+            if user is not None and self.show_recovery_codes(user, redirect_url):
+                return
             self.request.response.redirect(redirect_url)
         else:
             # TODO: se c'è il rendering e non un redirect, lo status message viene perso
             msg = _("Invalid token or token expired.")
             IStatusMessage(self.request).addStatusMessage(msg, "error")
 
+    # Whether a recovery code is accepted instead of a code from the app.
+    accept_recovery_codes = True
+    token_description = _(
+        "Enter the code from your authenticator app, or one of your recovery codes."
+    )
+    # A new set of recovery codes, rendered once instead of the form.
+    recovery_codes = None
+
     def token_accepted(self, user):
         """Called after a valid code, before the user is logged in."""
+
+    def show_recovery_codes(self, user, next_url):
+        """Return True to show the page instead of redirecting to next_url."""
+        return False
 
     def updateFields(self, *args, **kwargs):
         """
@@ -153,7 +181,7 @@ class TokenForm(AutoExtensibleForm, form.Form):
         # Updating the description
         token_field = self.fields.get("token")
         if token_field:
-            token_field.field.description = _("Enter the verification code.")
+            token_field.field.description = self.token_description
 
         return super().updateFields(*args, **kwargs)
 
@@ -162,10 +190,22 @@ class TokenFormAdd(TokenForm):
 
     fields = field.Fields(ITokenFormAdd)
 
+    # There are no recovery codes before the setup is complete.
+    accept_recovery_codes = False
+    token_description = _("Enter the code from your authenticator app.")
+
     def token_accepted(self, user):
         # The first valid code with the new secret completes the setup, also
         # for a user who logs in for the first time with 2FA required.
         user.setMemberProperties(mapping={"two_factor_authentication_enabled": True})
+
+    def show_recovery_codes(self, user, next_url):
+        # Before continuing to the site, the user gets the recovery codes.
+        codes = generate_recovery_codes(user.getId())
+        navroot = api.portal.get_navigation_root(self.context)
+        view = getMultiAdapter((navroot, self.request), name="tfa-recovery-codes")
+        self.recovery_codes = view.render(codes, next_url=next_url)
+        return True
 
     def updateFields(self, *args, **kwargs):
         super().updateFields(*args, **kwargs)
