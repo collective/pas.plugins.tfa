@@ -144,3 +144,30 @@ class TestFunctionalForms(FunctionalBase):
         browser.getControl(name="form.buttons.verify").click()
 
         self.assertIn("Welcome! You are now logged in.", browser.contents)
+
+    def test_tfaform_code_only_once(self):
+        from pas.plugins.tfa.helpers import get_or_create_secret
+
+        import pyotp
+        import time
+
+        member = self._getMember(TEST_USER_NAME)
+        secret = get_or_create_secret(member)
+        totp = pyotp.TOTP(secret)
+        # stay within one 30 second time step
+        while totp.interval - time.time() % totp.interval < 5:
+            time.sleep(1)
+        token = totp.now()
+
+        for expected in (
+            "Welcome! You are now logged in",
+            "Invalid token or token expired",
+        ):
+            browser = self._anon_browser()
+            browser.open(f"{self.portal.absolute_url()}/login")
+            browser.getControl(name="__ac_name").value = TEST_USER_NAME
+            browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+            browser.getControl(name="buttons.login").click()
+            browser.getControl(name="form.widgets.token").value = token
+            browser.getControl(name="form.buttons.verify").click()
+            self.assertIn(expected, browser.contents)

@@ -1,4 +1,6 @@
 from . import logger
+from BTrees.OOBTree import OOBTree
+from datetime import datetime
 from io import BytesIO
 from plone import api
 from plone.keyring.interfaces import IKeyManager
@@ -276,13 +278,39 @@ def validate_token(token, user=None, user_secret=None, interval=30):
     # TODO: il token va validato secondo l'algoritmo definito dal 'device' impostato
     # per l'user per gli SMS  si potrebbe eventualmente pensare di usare HOTP al posto
     # di TOTP, per ovviare al problema del tempo di validità del token
-    validation_result = pyotp.TOTP(user_secret, interval=interval).verify(token)
+    totp = pyotp.TOTP(user_secret, interval=interval)
+    validation_result = totp.verify(token)
     logger.debug(
         "validate_token: token: %s %s %s", user_secret, token, validation_result
     )
+    if validation_result and user is not None:
+        validation_result = accept_timecode(user.getId(), totp.timecode(datetime.now()))
     if user_secret_temp and validation_result:
         user.setMemberProperties({"two_factor_authentication_secret": user_secret})
     return validation_result
+
+
+def accept_timecode(user_id, timecode):
+    """
+    Accept each code only once: refuse a time step at or before the last
+    one used by this user. The last used time steps are kept on the plugin.
+
+    :param string user_id:
+    :param int timecode:
+    :return bool:
+    """
+    from .setuphandlers import PLUGIN_ID
+
+    plugin = api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
+    if plugin is None:
+        return True
+    used = getattr(plugin, "_used_timecodes", None)
+    if used is None:
+        used = plugin._used_timecodes = OOBTree()
+    if used.get(user_id, -1) >= timecode:
+        return False
+    used[user_id] = timecode
+    return True
 
 
 def extract_ip_address_from_request(request=None):
