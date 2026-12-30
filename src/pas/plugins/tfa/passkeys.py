@@ -19,9 +19,7 @@ from urllib.parse import urlparse
 from webauthn.helpers import base64url_to_bytes
 from webauthn.helpers import bytes_to_base64url
 from webauthn.helpers import parse_authentication_credential_json
-from webauthn.helpers.exceptions import InvalidAuthenticationResponse
-from webauthn.helpers.exceptions import InvalidJSONStructure
-from webauthn.helpers.exceptions import InvalidRegistrationResponse
+from webauthn.helpers.exceptions import WebAuthnException
 from webauthn.helpers.structs import AuthenticatorSelectionCriteria
 from webauthn.helpers.structs import AuthenticatorTransport
 from webauthn.helpers.structs import PublicKeyCredentialDescriptor
@@ -110,6 +108,18 @@ def remove_passkey(user_id, credential_id):
     return True
 
 
+def remove_passkeys(user_id):
+    """Remove all passkeys of the user."""
+    credentials = _credentials()
+    index = _user_index()
+    if not index or user_id not in index:
+        return
+    for credential_id in index[user_id]:
+        if credentials is not None and credential_id in credentials:
+            del credentials[credential_id]
+    del index[user_id]
+
+
 def _descriptors(user_id):
     credentials = _credentials() or {}
     descriptors = []
@@ -183,7 +193,7 @@ def check_password(user, password):
     Asks the authentication plugins directly instead of ``acl_users``, so the
     2FA plugin doesn't start its code step.
     """
-    if not password:
+    if not password or not isinstance(password, str):
         return False
     pas = api.portal.get_tool("acl_users")
     plugin = _plugin()
@@ -240,7 +250,8 @@ def register_passkey(user, credential, token, name=""):
             expected_origin=origin,
             require_user_verification=True,
         )
-    except (InvalidRegistrationResponse, InvalidJSONStructure, ValueError):
+    except (WebAuthnException, KeyError, TypeError, ValueError):
+        # Not valid, or not even the shape of a response.
         return None
     credential_id = bytes_to_base64url(verified.credential_id)
     credentials = _credentials(create=True)
@@ -248,15 +259,17 @@ def register_passkey(user, credential, token, name=""):
         return None
     transports = []
     if isinstance(credential, dict):
-        transports = (credential.get("response") or {}).get("transports") or []
+        response = credential.get("response")
+        if isinstance(response, dict) and isinstance(response.get("transports"), list):
+            transports = response["transports"]
     now = int(time.time())
     credentials[credential_id] = {
         "user_id": user.getId(),
         "raw_id": verified.credential_id,
         "public_key": verified.credential_public_key,
         "sign_count": verified.sign_count,
-        "transports": tuple(str(t) for t in transports),
-        "name": (name or "").strip()[:100] or "Passkey",
+        "transports": tuple(str(t) for t in transports if isinstance(t, str))[:10],
+        "name": (name.strip()[:100] if isinstance(name, str) else "") or "Passkey",
         "created": now,
         "last_used": None,
     }
@@ -296,7 +309,7 @@ def authenticate(credential, token):
         return None
     try:
         parsed = parse_authentication_credential_json(credential)
-    except (InvalidJSONStructure, InvalidAuthenticationResponse, ValueError):
+    except (WebAuthnException, KeyError, TypeError, ValueError):
         return None
     credentials = _credentials()
     credential_id = bytes_to_base64url(parsed.raw_id)
@@ -318,7 +331,7 @@ def authenticate(credential, token):
             credential_current_sign_count=stored["sign_count"],
             require_user_verification=True,
         )
-    except InvalidAuthenticationResponse:
+    except (WebAuthnException, KeyError, TypeError, ValueError):
         return None
     credentials[credential_id] = dict(
         stored, sign_count=verified.new_sign_count, last_used=int(time.time())

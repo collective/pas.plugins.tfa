@@ -1,7 +1,8 @@
 """Remember a device for 30 days: on that device the code step is skipped.
 
 The device gets a cookie with the user id and an expiry date, signed with
-the site's keyring secret and the user's 2FA secret. A new or removed secret
+the site's keyring secret and the user's 2FA secret. The keyring is rotated
+weekly; the last 5 keys are accepted. A new or removed secret
 (2FA set up again, turned off or reset) makes old cookies invalid.
 """
 
@@ -29,13 +30,25 @@ def is_remember_enabled():
     )
 
 
-def _signature(user, user_id_b64, expires):
-    key = getUtility(IKeyManager).secret() + user.getProperty(
-        "two_factor_authentication_secret"
-    )
+def _signature(user, user_id_b64, expires, system_secret=None):
+    if system_secret is None:
+        system_secret = getUtility(IKeyManager).secret()
+    key = system_secret + user.getProperty("two_factor_authentication_secret")
     return hmac.new(
         key.encode(), f"{user_id_b64}.{expires}".encode(), hashlib.sha256
     ).hexdigest()
+
+
+def _valid_signature(user, user_id_b64, expires, signature):
+    """Check against all keys of the keyring, not only the current one:
+    plone.protect rotates it weekly, at a login, and keeps the last 5 keys,
+    so a cookie keeps working for its 30 days."""
+    for system_secret in getUtility(IKeyManager)["_system"]:
+        if system_secret and hmac.compare_digest(
+            signature, _signature(user, user_id_b64, expires, system_secret)
+        ):
+            return True
+    return False
 
 
 def remember_device(request, user):
@@ -67,4 +80,4 @@ def is_remembered_device(request, user):
         return False
     if user_id != user.getId() or expires < time.time():
         return False
-    return hmac.compare_digest(signature, _signature(user, user_id_b64, expires))
+    return _valid_signature(user, user_id_b64, expires, signature)

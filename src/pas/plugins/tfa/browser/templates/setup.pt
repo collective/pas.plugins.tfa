@@ -43,6 +43,19 @@
               action request/getURL;
             "
       >
+        <div class="mb-3">
+          <label class="form-label"
+                 for="tfa-recovery-code"
+                 i18n:translate=""
+          >To make new recovery codes, enter the code from your authenticator app, or one of your recovery codes</label>
+          <input class="form-control"
+                 id="tfa-recovery-code"
+                 autocomplete="one-time-code"
+                 name="current_code"
+                 required
+                 type="text"
+          />
+        </div>
         <button class="btn btn-secondary mb-3"
                 name="form.buttons.recovery"
                 type="submit"

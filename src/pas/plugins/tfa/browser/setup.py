@@ -2,6 +2,7 @@ from pas.plugins.tfa import _
 from pas.plugins.tfa.account import can_reset
 from pas.plugins.tfa.account import can_turn_off
 from pas.plugins.tfa.account import confirm_setup
+from pas.plugins.tfa.account import new_recovery_codes
 from pas.plugins.tfa.account import pending_secret
 from pas.plugins.tfa.account import start_setup
 from pas.plugins.tfa.account import turn_off
@@ -11,6 +12,8 @@ from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import is_tfa_required
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
+from pas.plugins.tfa.throttle import is_locked
+from pas.plugins.tfa.throttle import LOCK_TIME
 from plone import api
 from plone.protect import CheckAuthenticator
 from Products.Five.browser import BrowserView
@@ -38,6 +41,15 @@ class SetupView(BrowserView):
         form = self.request.form
         if self.request.method == "POST":
             CheckAuthenticator(self.request)
+            if is_locked(self.member.getId()):
+                self.message(
+                    _(
+                        "Too many wrong codes. Try again in ${minutes} minutes.",
+                        mapping={"minutes": LOCK_TIME // 60},
+                    ),
+                    "error",
+                )
+                return self.index()
             if "form.buttons.setup" in form:
                 self.start_setup(form.get("code", ""))
             elif "form.buttons.verify" in form:
@@ -45,7 +57,7 @@ class SetupView(BrowserView):
                     self.new_recovery_codes()
             elif "form.buttons.recovery" in form:
                 if self.active:
-                    self.new_recovery_codes()
+                    self.new_recovery_codes(form.get("current_code", ""))
             elif "form.buttons.disable" in form:
                 if self.disable(form.get("code", "")):
                     return self.redirect()
@@ -71,8 +83,19 @@ class SetupView(BrowserView):
     def recovery_codes_left(self):
         return count_recovery_codes(self.member.getId())
 
-    def new_recovery_codes(self):
-        codes = generate_recovery_codes(self.member.getId())
+    def new_recovery_codes(self, code=None):
+        """Show a new set of codes: right after the setup (``code`` None),
+        or with a valid code."""
+        if code is None:
+            codes = generate_recovery_codes(self.member.getId())
+        else:
+            codes = new_recovery_codes(self.member, code)
+            if codes is None:
+                self.message(
+                    _("The code is not valid. No new recovery codes were made."),
+                    "error",
+                )
+                return
         view = getMultiAdapter((self.context, self.request), name="tfa-recovery-codes")
         self.recovery_codes = view.render(codes, next_url=self.request.getURL())
 

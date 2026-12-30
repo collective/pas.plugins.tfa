@@ -1,12 +1,16 @@
 """Setting up, resetting and turning off 2FA for a user; used by the setup
 page and the REST API."""
 
+from .helpers import forget_used_code
 from .helpers import get_or_create_secret
 from .helpers import has_tfa
 from .helpers import is_tfa_required
 from .helpers import validate_token
+from .passkeys import remove_passkeys
+from .recovery import generate_recovery_codes
 from .recovery import remove_recovery_codes
 from .recovery import use_recovery_code
+from .throttle import reset_failures
 
 import pyotp
 
@@ -24,9 +28,15 @@ def can_reset(user):
     return has_tfa(user) and is_tfa_required()
 
 
+def clean_code(code):
+    """The code as text without spaces around it; "" for anything that is
+    not text, such as a number or a list from a form or JSON."""
+    return code.strip() if isinstance(code, str) else ""
+
+
 def valid_current_code(user, code):
     """A code from the current authenticator app, or a recovery code (used up)."""
-    code = code.strip()
+    code = clean_code(code)
     if not code:
         return False
     stored = user.getProperty("two_factor_authentication_secret")
@@ -70,7 +80,9 @@ def pending_secret(user):
 def confirm_setup(user, code):
     """Switch 2FA on, or to the new secret, when the code is valid for it."""
     secret = pending_secret(user)
-    if not secret or not validate_token(code.strip(), user=user, user_secret=secret):
+    if not secret or not validate_token(
+        clean_code(code), user=user, user_secret=secret
+    ):
         return False
     user.setMemberProperties(
         mapping={
@@ -87,7 +99,7 @@ def turn_off(user, code):
     if not can_turn_off(user):
         return False
     stored = user.getProperty("two_factor_authentication_secret")
-    if not validate_token(code.strip(), user=user, user_secret=stored):
+    if not validate_token(clean_code(code), user=user, user_secret=stored):
         return False
     user.setMemberProperties(
         mapping={
@@ -98,3 +110,38 @@ def turn_off(user, code):
     )
     remove_recovery_codes(user.getId())
     return True
+
+
+def new_recovery_codes(user, code):
+    """A new set of recovery codes, after a code from the current app or a
+    recovery code: a session alone is not enough to make codes that log in.
+
+    :return list: the codes, or None.
+    """
+    if not has_tfa(user) or not valid_current_code(user, code):
+        return None
+    return generate_recovery_codes(user.getId())
+
+
+def forget_user(user_id):
+    """Remove everything kept for the user outside the member properties:
+    recovery codes, passkeys, the last used code and the wrong-code count.
+    For a deleted user (a new user with the same id must not get them) and
+    when an administrator turns 2FA off for a user."""
+    remove_recovery_codes(user_id)
+    remove_passkeys(user_id)
+    forget_used_code(user_id)
+    reset_failures(user_id)
+
+
+def principal_deleted(event):
+    """Subscriber for IPrincipalDeletedEvent: forget the deleted user."""
+    from plone.api.exc import CannotGetPortalError
+
+    principal = event.principal
+    user_id = principal if isinstance(principal, str) else principal.getId()
+    try:
+        forget_user(user_id)
+    except CannotGetPortalError:
+        # A user deleted outside a Plone site, such as in the Zope root.
+        pass

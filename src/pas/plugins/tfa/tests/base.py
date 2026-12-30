@@ -45,7 +45,7 @@ class FunctionalBase(unittest.TestCase):
         return member
 
     def _extract_secret(self, otpauth_scheme):
-        # otpauth://totp/test_user_1_@localhost?secret=F3ZHV2AGZCKQLBNH7FCGU2FAVYV2LGIM
+        # otpauth://totp/localhost:test_user_1_?secret=F3ZHV2AGZCKQLBNH7FCGU2FAVYV2LGIM&issuer=localhost
         parse_result = urlparse(otpauth_scheme)
         result = parse_qs(parse_result.query)
         secret = result.get("secret")[0]

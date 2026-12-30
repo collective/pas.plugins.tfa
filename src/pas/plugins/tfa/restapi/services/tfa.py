@@ -3,17 +3,21 @@
 from pas.plugins.tfa.account import can_reset
 from pas.plugins.tfa.account import can_turn_off
 from pas.plugins.tfa.account import confirm_setup
+from pas.plugins.tfa.account import new_recovery_codes
 from pas.plugins.tfa.account import start_setup
 from pas.plugins.tfa.account import turn_off
 from pas.plugins.tfa.helpers import get_domain_name
 from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import is_tfa_required
+from pas.plugins.tfa.helpers import otpauth_uri
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
 from pas.plugins.tfa.remember import is_remember_enabled
+from pas.plugins.tfa.restapi.services import json_object
+from pas.plugins.tfa.throttle import is_locked
+from pas.plugins.tfa.throttle import LOCK_TIME
 from plone import api
 from plone.protect.interfaces import IDisableCSRFProtection
-from plone.restapi.deserializer import json_body
 from plone.restapi.services import Service
 from zope.interface import alsoProvides
 from zope.interface import implementer
@@ -58,7 +62,14 @@ class TFAPost(Service):
         if handler is None:
             return self.error(404, "Not Found", "Unknown action.")
         self.user = api.user.get_current()
-        self.code = str(json_body(self.request).get("code", ""))
+        code = json_object(self.request).get("code", "")
+        self.code = code if isinstance(code, str) else ""
+        if is_locked(self.user.getId()):
+            return self.error(
+                429,
+                "Too many wrong codes",
+                f"Too many wrong codes. Try again in {LOCK_TIME // 60} minutes.",
+            )
         return handler()
 
     def error(self, status, type, message):
@@ -78,7 +89,7 @@ class TFAPost(Service):
             )
         domain = get_domain_name(self.request)
         return {
-            "qr_code": f"otpauth://totp/{self.user.getId()}@{domain}?secret={secret}",
+            "qr_code": otpauth_uri(self.user.getId(), domain, secret),
             "secret": secret,
         }
 
@@ -99,4 +110,7 @@ class TFAPost(Service):
     def recovery_codes(self):
         if not has_tfa(self.user):
             return self.error(400, "Bad Request", "Two-factor authentication is off.")
-        return {"recovery_codes": generate_recovery_codes(self.user.getId())}
+        codes = new_recovery_codes(self.user, self.code)
+        if codes is None:
+            return self.error(400, "Bad Request", "The code is not valid.")
+        return {"recovery_codes": codes}

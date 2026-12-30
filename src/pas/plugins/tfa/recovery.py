@@ -4,6 +4,8 @@ Only a salted PBKDF2 hash of each code is stored, on the PAS plugin, so the
 codes are not part of the user's properties and can't be shown again.
 """
 
+from .throttle import is_locked
+from .throttle import reset_failures
 from BTrees.OOBTree import OOBTree
 from plone import api
 
@@ -60,13 +62,19 @@ def use_recovery_code(user_id, code):
     :return bool:
     """
     storage = _storage()
-    if not storage or not code or user_id not in storage:
+    if not storage or not isinstance(code, str) or user_id not in storage:
+        return False
+    code = _normalize(code)
+    if len(code) != CODE_LENGTH or is_locked(user_id):
+        # Not a recovery code (an app code is 6 digits), or too many wrong
+        # codes. The wrong code itself was counted by ``validate_token``.
         return False
     salt, hashes = storage[user_id]
     hashed = _hash(code, salt)
     for stored in hashes:
         if hmac.compare_digest(stored, hashed):
             storage[user_id] = (salt, tuple(h for h in hashes if h != stored))
+            reset_failures(user_id)
             return True
     return False
 

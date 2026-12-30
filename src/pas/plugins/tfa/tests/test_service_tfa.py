@@ -132,7 +132,16 @@ class TestTFAService(SetupBase):
         self.assertEqual(self.api("POST", "@tfa/recovery-codes").status_code, 400)
         secret = pyotp.random_base32()
         self.set_tfa(True, secret)
-        response = self.api("POST", "@tfa/recovery-codes", auth=self.token(secret))
+        auth = self.token(secret)
+        # A token alone is not enough: a code is needed.
+        response = self.api("POST", "@tfa/recovery-codes", auth=auth)
+        self.assertEqual(response.status_code, 400)
+        response = self.api(
+            "POST",
+            "@tfa/recovery-codes",
+            {"code": pyotp.TOTP(secret).now()},
+            auth=auth,
+        )
         self.assertEqual(len(response.json()["recovery_codes"]), 10)
 
     def test_unknown_action(self):

@@ -79,6 +79,9 @@ setup(
             "plone.base",
             "plone.app.robotframework[debug]",
             "requests",
+            # A software passkey in test_passkeys.
+            "cbor2",
+            "cryptography",
         ],
     },
     entry_points="""

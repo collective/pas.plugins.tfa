@@ -1,3 +1,4 @@
+from AccessControl.SecurityManagement import newSecurityManager
 from pas.plugins.tfa import _
 from pas.plugins.tfa import logger
 from pas.plugins.tfa import PMF
@@ -12,6 +13,8 @@ from pas.plugins.tfa.recovery import generate_recovery_codes
 from pas.plugins.tfa.recovery import use_recovery_code
 from pas.plugins.tfa.remember import is_remember_enabled
 from pas.plugins.tfa.remember import remember_device
+from pas.plugins.tfa.throttle import is_locked
+from pas.plugins.tfa.throttle import LOCK_TIME
 from plone import api
 from plone.autoform.form import AutoExtensibleForm
 from plone.supermodel import model
@@ -94,48 +97,46 @@ class TokenForm(AutoExtensibleForm, form.Form):
 
         token = data.get("token", "")
 
-        user = None
         username = self.request.get("login", "")
-
-        if username:
-            user = api.user.get(username=username)
-
-            # Validating the signed request data. If invalid (likely tampered
-            # with or expired), generate an appropriate error message.
-            user_data_validation_result = validate_user_data(
-                request=self.request, user=user
+        user = api.user.get(username=username) if isinstance(username, str) else None
+        if user is None:
+            # Only after the password step, with its signed link.
+            IStatusMessage(self.request).addStatusMessage(
+                _("This link is invalid or has expired. Log in again."), "error"
             )
+            return
 
-            if not user_data_validation_result.result:
-                # TODO: se c'è il rendering e non un redirect, lo status message viene perso
-                IStatusMessage(self.request).addStatusMessage(
-                    _(
-                        "Invalid data. Details: {}".format(
-                            " ".join(user_data_validation_result.reason)
-                        )
-                    ),
-                    "error",
-                )
-                return
+        # Validating the signed request data. If invalid (likely tampered
+        # with or expired), generate an appropriate error message.
+        user_data_validation_result = validate_user_data(
+            request=self.request, user=user
+        )
+
+        if not user_data_validation_result.result:
+            # TODO: se c'è il rendering e non un redirect, lo status message viene perso
+            IStatusMessage(self.request).addStatusMessage(
+                _(
+                    "Invalid data. Details: {}".format(
+                        " ".join(user_data_validation_result.reason)
+                    )
+                ),
+                "error",
+            )
+            return
 
         logger.debug("validate token for %s", user)
         valid_token = validate_token(token, user=user)
         # self.context.plone_log(valid_token)
         # self.context.plone_log(token)
         used_recovery_code = False
-        if not valid_token and user is not None and self.accept_recovery_codes:
+        if not valid_token and self.accept_recovery_codes:
             valid_token = used_recovery_code = use_recovery_code(user.getId(), token)
 
         if valid_token:
-            if user is not None:
-                self.token_accepted(user)
-                if data.get("remember") and is_remember_enabled():
-                    remember_device(self.request, user)
-            # We should login the user here
-            # TODO: generalizzare / notificare evento di login
-            self.context.acl_users.session._setupSession(
-                str(username), self.context.REQUEST.RESPONSE
-            )
+            self.token_accepted(user)
+            if data.get("remember") and is_remember_enabled():
+                remember_device(self.request, user)
+            self.log_in(user, username)
             msg = PMF("Welcome! You are now logged in.")
             IStatusMessage(self.request).addStatusMessage(msg, "info")
             if used_recovery_code:
@@ -148,14 +149,21 @@ class TokenForm(AutoExtensibleForm, form.Form):
             context_url = self.context.absolute_url()
             redirect_url = self.request.get("next_url", context_url)
             portal_url = api.portal.get_tool("portal_url")
-            if not portal_url.isURLInPortal(redirect_url):
+            if not isinstance(redirect_url, str) or not portal_url.isURLInPortal(
+                redirect_url
+            ):
                 redirect_url = context_url
-            if user is not None and self.show_recovery_codes(user, redirect_url):
+            if self.show_recovery_codes(user, redirect_url):
                 return
             self.request.response.redirect(redirect_url)
         else:
-            # TODO: se c'è il rendering e non un redirect, lo status message viene perso
-            msg = _("Invalid token or token expired.")
+            if is_locked(user.getId()):
+                msg = _(
+                    "Too many wrong codes. Try again in ${minutes} minutes.",
+                    mapping={"minutes": LOCK_TIME // 60},
+                )
+            else:
+                msg = _("Invalid token or token expired.")
             IStatusMessage(self.request).addStatusMessage(msg, "error")
 
     # Whether a recovery code is accepted instead of a code from the app.
@@ -165,6 +173,15 @@ class TokenForm(AutoExtensibleForm, form.Form):
     )
     # A new set of recovery codes, rendered once instead of the form.
     recovery_codes = None
+
+    def log_in(self, user, login):
+        """Log the user in as Plone's login form does: the session cookie,
+        the login time and the "user logged in" event."""
+        portal = api.portal.get()
+        pas = api.portal.get_tool("acl_users")
+        pas.session._setupSession(login, self.request.response)
+        newSecurityManager(self.request, pas.getUserById(user.getId()))
+        getMultiAdapter((portal, self.request), name="login")._post_login()
 
     def token_accepted(self, user):
         """Called after a valid code, before the user is logged in."""

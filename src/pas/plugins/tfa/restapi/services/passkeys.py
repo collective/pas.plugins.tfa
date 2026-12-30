@@ -9,9 +9,9 @@ from pas.plugins.tfa.passkeys import list_passkeys
 from pas.plugins.tfa.passkeys import register_passkey
 from pas.plugins.tfa.passkeys import registration_options
 from pas.plugins.tfa.passkeys import remove_passkey
+from pas.plugins.tfa.restapi.services import json_object
 from plone import api
 from plone.protect.interfaces import IDisableCSRFProtection
-from plone.restapi.deserializer import json_body
 from plone.restapi.services import Service
 from Products.PluggableAuthService.interfaces.plugins import IAuthenticationPlugin
 from zope.component import getMultiAdapter
@@ -51,7 +51,7 @@ class PasskeysPost(TraversingService):
     def reply(self):
         alsoProvides(self.request, IDisableCSRFProtection)
         user = api.user.get_current()
-        data = json_body(self.request)
+        data = json_object(self.request)
         if self.params == ["options"]:
             if not check_password(user, data.get("password", "")):
                 return self.error(401, "Unauthorized", "The password is not valid.")
@@ -92,7 +92,7 @@ class PasskeyLogin(TraversingService):
             return {"options": options, "challenge": token}
         if self.params:
             return self.error(404, "Not Found", "Unknown action.")
-        data = json_body(self.request)
+        data = json_object(self.request)
         user_id = authenticate(data.get("credential"), data.get("challenge", ""))
         user = api.user.get(userid=user_id) if user_id else None
         if user is None:

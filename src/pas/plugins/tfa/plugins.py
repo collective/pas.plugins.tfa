@@ -18,9 +18,11 @@ from . import logger
 from .helpers import get_domain_name
 from .helpers import get_or_create_secret
 from .helpers import is_tfa_required
+from .helpers import otpauth_uri
 from .helpers import sign_user_data
 from .helpers import validate_token
 from .helpers import validate_user_data
+from .interfaces import LOCKED_KEY
 from .interfaces import NEW_SECRET_KEY
 from .interfaces import OTP_CHALLENGE_KEY
 from .interfaces import RECOVERY_CODES_KEY
@@ -29,6 +31,7 @@ from .recovery import use_recovery_code
 from .remember import is_remember_enabled
 from .remember import is_remembered_device
 from .remember import remember_device
+from .throttle import is_locked
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
 from plone import api
@@ -101,6 +104,45 @@ class TFAPlugin(BasePlugin):
                 return creds
         return {}
 
+    def _code_step(self, user, credentials):
+        """Check the signature of the password step and the code (or a
+        recovery code); complete a setup and remember the device."""
+        # The signature proves that the password step was passed shortly
+        # before: a code alone is not enough to log in.
+        signed = dict(parse_qsl(str(credentials.get("signature", "")).lstrip("?")))
+        if signed.get("login") != user.getUserId():
+            return False
+        if not validate_user_data(request=signed, user=user).result:
+            return False
+        request = self.REQUEST
+        if is_locked(user.getId()):
+            IAnnotations(request)[LOCKED_KEY] = True
+            return False
+        enabled = user.getProperty("two_factor_authentication_enabled", False)
+        otp = credentials.get("otp")
+        secret = user.getProperty("two_factor_authentication_secret", "")
+        completes_setup = not secret or secret.startswith("temp-")
+        if not (
+            validate_token(otp, user=user)
+            or (enabled and use_recovery_code(user.getId(), otp))
+        ):
+            if is_locked(user.getId()):
+                IAnnotations(request)[LOCKED_KEY] = True
+            return False
+        if not enabled:
+            # 2FA is required: the first valid code completes the setup.
+            user.setMemberProperties(
+                mapping={"two_factor_authentication_enabled": True}
+            )
+        if completes_setup:
+            # The @login service returns them with the token.
+            IAnnotations(request)[RECOVERY_CODES_KEY] = generate_recovery_codes(
+                user.getId()
+            )
+        if credentials.get("remember") is True and is_remember_enabled():
+            remember_device(request, user)
+        return True
+
     def authenticateCredentials(self, credentials):
         """
         Place to actually validate the user credentials specified and return a
@@ -142,38 +184,17 @@ class TFAPlugin(BasePlugin):
         if two_factor_authentication_enabled or setup_required:
             # if "otp" in credentials:
             if credentials.get("extractor") == self.getId():
-                # The signature proves that the password step was passed
-                # shortly before: a code alone is not enough to log in.
-                signed = dict(
-                    parse_qsl(str(credentials.get("signature", "")).lstrip("?"))
-                )
-                if signed.get("login") != user.getUserId():
-                    return None
-                if not validate_user_data(request=signed, user=user).result:
-                    return None
-                otp = credentials["otp"]
-                secret = user.getProperty("two_factor_authentication_secret", "")
-                completes_setup = not secret or secret.startswith("temp-")
-                if validate_token(otp, user=user) or (
-                    two_factor_authentication_enabled
-                    and use_recovery_code(user.getId(), otp)
-                ):
-                    if setup_required:
-                        user.setMemberProperties(
-                            mapping={"two_factor_authentication_enabled": True}
-                        )
-                    request = self.REQUEST
-                    if completes_setup:
-                        # The @login service returns them with the token.
-                        IAnnotations(request)[RECOVERY_CODES_KEY] = (
-                            generate_recovery_codes(user.getId())
-                        )
-                    if credentials.get("remember") is True and is_remember_enabled():
-                        remember_device(request, user)
-                    return (user.getId(), login)
-                else:
-                    # invalid token
-                    return None
+                # The code step. Whatever fails here, also with an error
+                # (which PAS swallows), the credentials are cleared: a
+                # password sent along must not log the user in through the
+                # next authentication plugin.
+                valid = False
+                try:
+                    valid = self._code_step(user, credentials)
+                finally:
+                    if not valid:
+                        credentials.clear()
+                return (user.getId(), login) if valid else None
 
             # First see, if the password is correct.
             # We do this by allowing all IAuthenticationPlugin plugins to
@@ -274,8 +295,9 @@ class TFAPlugin(BasePlugin):
                             "type": "totp",
                             "action": "add",
                             "login": user.getId(),
-                            # TODO: urlencode user and domain
-                            "qr_code": f"otpauth://totp/{user.getId()}@{get_domain_name(request)}?secret={secret}",
+                            "qr_code": otpauth_uri(
+                                user.getId(), get_domain_name(request), secret
+                            ),
                             "signature": sign_user_data(
                                 request=request, user=user, url=""
                             ),

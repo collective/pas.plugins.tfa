@@ -10,6 +10,8 @@ from zope.schema.vocabulary import SimpleVocabulary
 OTP_CHALLENGE_KEY = "pas.plugins.tfa.otp_challenge"
 NEW_SECRET_KEY = "pas.plugins.tfa.new_secret"
 RECOVERY_CODES_KEY = "pas.plugins.tfa.recovery_codes"
+# Set on the request when a code was refused because of too many wrong codes.
+LOCKED_KEY = "pas.plugins.tfa.locked"
 
 POLICY_OPTIONAL = "optional"
 POLICY_REQUIRED = "required"

@@ -1,0 +1,1 @@
+Add cbor2 and cryptography to the test extra: the passkey tests use a software passkey. @jladage

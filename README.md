@@ -122,14 +122,17 @@ For the logged-in user (permission "Set own properties"):
 | `POST @tfa/setup` | `code` (reset only) | `qr_code` (`otpauth://` URI) and `secret`; 2FA stays off. With 2FA on and required: a reset, which needs a current or recovery `code`; the current key works until `@tfa/verify` |
 | `POST @tfa/verify` | `code` | switches 2FA on, or to the new key; `recovery_codes` |
 | `POST @tfa/disable` | `code` | switches 2FA off (204); 403 when 2FA is required |
-| `POST @tfa/recovery-codes` | | a new set of `recovery_codes` |
+| `POST @tfa/recovery-codes` | `code` (current or recovery) | a new set of `recovery_codes` |
 
-An invalid code gives 400.
+An invalid code gives 400. After 5 wrong codes or recovery codes in a row, all
+codes of the user are refused for 15 minutes, with 429, at `@tfa` and `@login`.
 
-At `@login`, the code step (`login` and `otp`) also accepts `"remember": true`,
-which sets the "remember this device" cookie when the control panel allows it.
-When the code step completes a setup, the response has `recovery_codes` next to
-the `token`.
+At `@login`, the password step returns `signature` and `remember_device` (whether
+the control panel allows remembering a device). The code step sends `login`,
+`otp` and that `signature`, and also accepts `"remember": true`, which sets the
+"remember this device" cookie when the control panel allows it. A wrong code
+gives 401. When the code step completes a setup, the response has
+`recovery_codes` next to the `token`.
 
 The control panel settings are at `@controlpanels/tfa-settings`.
 

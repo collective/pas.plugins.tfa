@@ -1,10 +1,10 @@
+from pas.plugins.tfa.account import forget_user
 from pas.plugins.tfa.account import NEW_SECRET
 from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import validate_token
-from pas.plugins.tfa.recovery import remove_recovery_codes
+from pas.plugins.tfa.restapi.services import json_object
 from plone import api
 from plone.restapi import _
-from plone.restapi.deserializer import json_body
 from plone.restapi.services.users.update import UsersPatch as UsersPatchBase
 
 import json
@@ -19,7 +19,7 @@ SECRETS = (SECRET, NEW_SECRET)
 
 class UsersPatch(UsersPatchBase):
     def reply(self):
-        data = json_body(self.request)
+        data = json_object(self.request)
         # Not a member property: setMemberProperties fails on it.
         otp = data.pop(OTP, None)
         user = self._get_user(self.params[0]) if len(self.params) == 1 else None
@@ -29,11 +29,11 @@ class UsersPatch(UsersPatchBase):
                 if error:
                     return error
             elif self.can_manage_users and data.get(ENABLED) is False:
-                # An administrator turned 2FA off for a user: drop the key and
-                # the recovery codes too, as in Classic UI.
+                # An administrator turned 2FA off for a user: drop the key, the
+                # recovery codes and the passkeys too, as in Classic UI.
                 data[SECRET] = ""
                 data[NEW_SECRET] = ""
-                remove_recovery_codes(user.getId())
+                forget_user(user.getId())
         # UsersPatch from plone.restapi reads the body.
         self.request.set("BODY", json.dumps(data))
         return super().reply()

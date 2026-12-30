@@ -2,6 +2,9 @@ from . import logger
 from .interfaces import ITFASettings
 from .interfaces import POLICY_OPTIONAL
 from .interfaces import POLICY_REQUIRED
+from .throttle import is_locked
+from .throttle import record_failure
+from .throttle import reset_failures
 from BTrees.OOBTree import OOBTree
 from datetime import datetime
 from io import BytesIO
@@ -293,20 +296,31 @@ def validate_token(token, user=None, user_secret=None, interval=30):
         else:
             user_secret_temp = False
 
-    if not user_secret:
+    if not user_secret or not isinstance(user_secret, str):
         # No secret set up yet: no token can be valid.
         return False
 
-    # TODO: il token va validato secondo l'algoritmo definito dal 'device' impostato
-    # per l'user per gli SMS  si potrebbe eventualmente pensare di usare HOTP al posto
-    # di TOTP, per ovviare al problema del tempo di validità del token
-    totp = pyotp.TOTP(user_secret, interval=interval)
-    validation_result = totp.verify(token)
+    user_id = user.getId() if user is not None else None
+    if user_id and is_locked(user_id):
+        # Too many wrong codes: refuse all codes for a while.
+        return False
+
+    try:
+        totp = pyotp.TOTP(user_secret, interval=interval)
+        validation_result = isinstance(token, (str, int)) and totp.verify(token)
+    except (TypeError, ValueError):
+        # Not a valid base32 secret (binascii.Error is a ValueError).
+        validation_result = False
     logger.debug("validate_token: %s", validation_result)
-    if validation_result and user is not None:
+    if validation_result and user_id:
         validation_result = accept_timecode(
-            user.getId(), totp.timecode(datetime.now()), user_secret
+            user_id, totp.timecode(datetime.now()), user_secret
         )
+    if user_id:
+        if validation_result:
+            reset_failures(user_id)
+        else:
+            record_failure(user_id)
     if user_secret_temp and validation_result:
         user.setMemberProperties({"two_factor_authentication_secret": user_secret})
     return validation_result
@@ -344,6 +358,16 @@ def accept_timecode(user_id, timecode, secret=""):
     return True
 
 
+def forget_used_code(user_id):
+    """Forget the last used time step of the user (see ``accept_timecode``)."""
+    from .setuphandlers import PLUGIN_ID
+
+    plugin = api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
+    used = getattr(plugin, "_used_timecodes", None)
+    if used is not None and user_id in used:
+        del used[user_id]
+
+
 def extract_ip_address_from_request(request=None):
     """
     Extracts client's IP address from request. This is not the safest solution,
@@ -373,6 +397,18 @@ def get_domain_name(request):
     return parsed_uri.netloc.split(":")[0]
 
 
+def otpauth_uri(user_id, domain, secret):
+    """The ``otpauth://`` URI in the QR code, URL-encoded, with the domain
+    as issuer: the app shows "domain (user id)".
+
+    :param string user_id:
+    :param string domain:
+    :param string secret:
+    :return string:
+    """
+    return pyotp.TOTP(secret).provisioning_uri(name=user_id, issuer_name=domain)
+
+
 def get_barcode_image(username, domain, secret):
     """
     Get barcode image URL.
@@ -383,9 +419,7 @@ def get_barcode_image(username, domain, secret):
     :return string:
     """
 
-    url = f"otpauth://totp/{username}@{domain}?secret={secret}"
-    # box_size 8 instead of the default 10: 20% smaller, still easy to scan
-    image = qrcode.make(url, box_size=8)
+    image = qrcode.make(otpauth_uri(username, domain, secret))
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     img_str = base64.b64encode(buffer.getvalue())

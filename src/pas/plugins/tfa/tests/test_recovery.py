@@ -92,7 +92,14 @@ class TestRecoveryCodesPages(SetupBase):
     def test_new_codes(self):
         browser = self._anon_browser()
         secret, codes = self.set_up_2fa(browser)
+        self.forget_used_codes()
         browser.open(f"{self.portal_url}/@@tfa-setup")
+        # A session alone is not enough: a code is needed.
+        browser.getControl(name="current_code").value = "000000"
+        browser.getControl(name="form.buttons.recovery").click()
+        self.assertIn("No new recovery codes were made", browser.contents)
+        self.assertEqual(count_recovery_codes(TEST_USER_ID), 10)
+        browser.getControl(name="current_code").value = pyotp.TOTP(secret).now()
         browser.getControl(name="form.buttons.recovery").click()
         new_codes = self.codes_in(browser.contents)
         self.assertEqual(len(new_codes), 10)
