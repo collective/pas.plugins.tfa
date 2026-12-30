@@ -34,4 +34,36 @@
       permission="zope2.View"
       />
 
+  <!-- -*- page where users set up and turn off 2FA -*- -->
+  <browser:page
+      name="tfa-setup"
+      for="plone.base.interfaces.INavigationRoot"
+      class=".setup.SetupView"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      />
+
+  <browser:page
+      name="tfa-controlpanel"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      class=".controlpanel.TFAControlPanelView"
+      permission="cmf.ManagePortal"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      />
+
+  <!-- -*- 2FA fields in the personal information form -*- -->
+  <adapter
+      factory=".profile.UserDataPanelExtender"
+      provides="plone.z3cform.fieldsets.interfaces.IFormExtender"
+      for="*
+           pas.plugins.tfa.interfaces.IPasPluginsOtpLayer
+           plone.app.users.browser.userdatapanel.UserDataPanel"
+      name="pas.plugins.tfa"
+      />
+
+  <subscriber
+      for="plone.base.interfaces.IConfigurationChangedEvent"
+      handler=".profile.reset_secret_when_disabled"
+      />
+
 </configure>

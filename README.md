@@ -58,11 +58,23 @@ In order to enable 2FA on your classic site, start by enabling the addon.
 
 Go the Plone control panel and install "pas.plugins.tfa"
 
-To enable 2FA for a particular user, go to the Users control panel, select a
-user and check 'Two Factor Authentication'.
+Users set up 2FA themselves: "Two-factor authentication" in the personal menu
+opens a page with a QR code for an authenticator app. 2FA is switched on after
+the user enters a valid code from the app. On the same page, users turn 2FA off
+again with a valid code.
 
-Once enabled a user will be prompted to configure their 2FA code the next time
-they login.
+In the control panel, "Two-factor authentication" (in the Users section) sets
+whether 2FA is:
+
+- *Optional* (default): each user decides.
+- *Required*: a user without 2FA who logs in with a correct password gets the
+  QR code and can't continue until a valid code is entered. Users can't turn
+  2FA off.
+
+To reset 2FA for a user, go to the Users control panel, select the user and
+uncheck 'Two Factor Authentication'. This also removes the user's secret, so
+the old authenticator app no longer works. With 2FA *Required*, the user sets
+it up again at the next login.
 
 ## Test the package in a Testenvironment
 

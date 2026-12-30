@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<object xmlns:i18n="http://xml.zope.org/namespaces/i18n"
+        name="portal_controlpanel"
+        i18n:domain="pas.plugins.tfa"
+>
+
+  <configlet action_id="pas.plugins.tfa"
+             appId="pas.plugins.tfa"
+             category="plone-users"
+             condition_expr=""
+             icon_expr="string:shield-lock"
+             title="Two-factor authentication"
+             url_expr="string:${portal_url}/@@tfa-controlpanel"
+             visible="True"
+             i18n:attributes="title"
+  >
+    <permission>Manage portal</permission>
+  </configlet>
+
+</object>

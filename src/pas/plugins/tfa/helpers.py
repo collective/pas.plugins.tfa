@@ -1,4 +1,7 @@
 from . import logger
+from .interfaces import ITFASettings
+from .interfaces import POLICY_OPTIONAL
+from .interfaces import POLICY_REQUIRED
 from BTrees.OOBTree import OOBTree
 from datetime import datetime
 from io import BytesIO
@@ -84,6 +87,22 @@ def get_or_create_secret(user=None, overwrite=False, prefix=""):
         mapping={"two_factor_authentication_secret": f"{prefix}{secret}"}
     )
     return secret
+
+
+def is_tfa_required():
+    """Whether the control panel makes 2FA required for all users."""
+    policy = api.portal.get_registry_record(
+        "policy", interface=ITFASettings, default=POLICY_OPTIONAL
+    )
+    return policy == POLICY_REQUIRED
+
+
+def has_tfa(user):
+    """Whether the user has set up 2FA: enabled, with a confirmed secret."""
+    if not user.getProperty("two_factor_authentication_enabled", False):
+        return False
+    secret = user.getProperty("two_factor_authentication_secret", None)
+    return bool(secret) and not secret.startswith("temp-")
 
 
 def sign_user_data(request=None, user=None, url="@@tfa"):

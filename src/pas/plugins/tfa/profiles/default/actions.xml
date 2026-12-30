@@ -17,5 +17,25 @@
       >{"prependContent":"#global_statusmessage","actionOptions": {"redirectOnResponse": false, "displayInModal": true, "onSuccess": "tfalogin"}}</property>
     </object>
 
+    <object insert-after="preferences"
+            meta_type="CMF Action"
+            name="tfa-setup"
+            i18n:domain="pas.plugins.tfa"
+    >
+      <property name="title"
+                i18n:translate=""
+      >Two-factor authentication</property>
+      <property name="description"
+                i18n:translate=""
+      />
+      <property name="url_expr">python:f"{plone_portal_state.navigation_root_url()}/@@tfa-setup"</property>
+      <property name="icon_expr">string:shield-lock</property>
+      <property name="available_expr">python:member is not None</property>
+      <property name="permissions">
+        <element value="Set own properties" />
+      </property>
+      <property name="visible">True</property>
+    </object>
+
   </object>
 </object>

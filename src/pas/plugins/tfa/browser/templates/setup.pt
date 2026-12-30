@@ -1,0 +1,138 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:i18n="http://xml.zope.org/namespaces/i18n"
+      xmlns:metal="http://xml.zope.org/namespaces/metal"
+      xmlns:tal="http://xml.zope.org/namespaces/tal"
+      lang="en"
+      metal:use-macro="context/main_template/macros/master"
+      xml:lang="en"
+      i18n:domain="pas.plugins.tfa"
+>
+
+  <metal:block fill-slot="main">
+
+    <h1 class="documentFirstHeading"
+        i18n:translate=""
+    >Two-factor authentication</h1>
+
+    <tal:active condition="view/active">
+      <p class="lead"
+         i18n:translate=""
+      >Two-factor authentication is on. When you log in, you enter a code from your authenticator app after your password.</p>
+
+      <p tal:condition="view/required"
+         i18n:translate=""
+      >Two-factor authentication is required on this site, so it can't be turned off.</p>
+
+      <form method="post"
+            tal:condition="view/can_disable"
+            tal:attributes="
+              action request/getURL;
+            "
+      >
+        <div class="mb-3">
+          <label class="form-label"
+                 for="tfa-code"
+                 i18n:translate=""
+          >To turn off two-factor authentication, enter the code from your authenticator app</label>
+          <input class="form-control"
+                 id="tfa-code"
+                 autocomplete="one-time-code"
+                 inputmode="numeric"
+                 name="code"
+                 required
+                 type="text"
+          />
+        </div>
+        <button class="btn btn-danger"
+                name="form.buttons.disable"
+                type="submit"
+                i18n:translate=""
+        >Turn off 2FA</button>
+        <input tal:replace="structure context/@@authenticator/authenticator" />
+      </form>
+    </tal:active>
+
+    <tal:setup condition="python:not view.active and view.secret">
+      <form method="post"
+            tal:attributes="
+              action request/getURL;
+            "
+      >
+        <div class="row">
+          <div class="col-md-auto mb-3">
+            <img alt="QR code"
+                 height="200"
+                 width="200"
+                 tal:attributes="
+                   src string:data:image/png;;base64,${view/barcode};
+                 "
+                 i18n:attributes="alt"
+            />
+          </div>
+          <div class="col-md">
+            <ol>
+              <li i18n:translate="">Scan the QR code with an authenticator app on your phone.</li>
+              <li i18n:translate="">Enter the code that the app shows, to confirm it works.</li>
+            </ol>
+            <details class="mb-3">
+              <summary i18n:translate="">Can't scan the QR code?</summary>
+              <p i18n:translate="">Enter this key in your authenticator app:</p>
+              <code tal:content="view/secret">SECRET</code>
+            </details>
+            <div class="mb-3">
+              <label class="form-label"
+                     for="tfa-code"
+                     i18n:translate=""
+              >Code</label>
+              <input class="form-control"
+                     id="tfa-code"
+                     autocomplete="one-time-code"
+                     autofocus
+                     inputmode="numeric"
+                     name="code"
+                     required
+                     type="text"
+              />
+            </div>
+            <button class="btn btn-primary"
+                    name="form.buttons.verify"
+                    type="submit"
+                    i18n:translate=""
+            >Verify</button>
+            <a class="btn btn-secondary"
+               tal:attributes="
+                 href request/getURL;
+               "
+               i18n:translate=""
+            >Cancel</a>
+          </div>
+        </div>
+        <input tal:replace="structure context/@@authenticator/authenticator" />
+      </form>
+    </tal:setup>
+
+    <tal:inactive condition="python:not view.active and not view.secret">
+      <p class="lead"
+         i18n:translate=""
+      >Two-factor authentication is off.</p>
+      <p i18n:translate="">With two-factor authentication, you enter a code from an authenticator app on your phone after your password. Someone who knows your password can't log in without your phone.</p>
+      <p tal:condition="view/required"
+         i18n:translate=""
+      >Two-factor authentication is required on this site. Set it up now, or you will be asked to the next time you log in.</p>
+      <form method="post"
+            tal:attributes="
+              action request/getURL;
+            "
+      >
+        <button class="btn btn-primary"
+                name="form.buttons.setup"
+                type="submit"
+                i18n:translate=""
+        >Set up 2FA</button>
+        <input tal:replace="structure context/@@authenticator/authenticator" />
+      </form>
+    </tal:inactive>
+
+  </metal:block>
+
+</html>

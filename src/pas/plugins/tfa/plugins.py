@@ -11,14 +11,17 @@ If user has not enabled the two-step verification for his account
 that Plone continues logging in the user normal way.
 """
 
+from . import _
 from . import logger
 
 # from .helpers import extract_ip_address_from_request
 from .helpers import get_domain_name
 from .helpers import get_or_create_secret
+from .helpers import is_tfa_required
 from .helpers import sign_user_data
 from .helpers import validate_token
 from .helpers import validate_user_data
+from .interfaces import NEW_SECRET_KEY
 from .interfaces import OTP_CHALLENGE_KEY
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
@@ -125,7 +128,12 @@ class TFAPlugin(BasePlugin):
             )
         )
 
-        if two_factor_authentication_enabled:
+        # With 2FA required in the control panel, a user without 2FA goes
+        # through the same steps as a user who enabled 2FA but has no secret
+        # yet: password, then the QR code and a valid code.
+        setup_required = not two_factor_authentication_enabled and is_tfa_required()
+
+        if two_factor_authentication_enabled or setup_required:
             # if "otp" in credentials:
             if credentials.get("extractor") == self.getId():
                 # The signature proves that the password step was passed
@@ -138,6 +146,10 @@ class TFAPlugin(BasePlugin):
                 if not validate_user_data(request=signed, user=user).result:
                     return None
                 if validate_token(credentials["otp"], user=user):
+                    if setup_required:
+                        user.setMemberProperties(
+                            mapping={"two_factor_authentication_enabled": True}
+                        )
                     return (login, login)
                 else:
                     # invalid token
@@ -199,6 +211,13 @@ class TFAPlugin(BasePlugin):
                 return
 
             credentials.clear()
+
+            annotations = IAnnotations(request)
+            if setup_required and not annotations.get(NEW_SECRET_KEY):
+                # A secret left from before 2FA was turned off or reset is not
+                # trusted: start with a new temporary one, once per request.
+                get_or_create_secret(user, overwrite=True, prefix="temp-")
+                annotations[NEW_SECRET_KEY] = True
             # for key in list(credentials.keys()):
             #     del credentials[key]
 
@@ -248,6 +267,7 @@ class TFAPlugin(BasePlugin):
                     "temp-"
                 ):
                     signed_url = sign_user_data(request=request, user=user, url="@@tfa")
+                    message = _("Enter the code from your authenticator app to log in.")
                 else:
                     # TODO: instead of creating a temporary secret, send the signed secret in the response
                     # and verify it later (?)
@@ -259,13 +279,12 @@ class TFAPlugin(BasePlugin):
                     signed_url = sign_user_data(
                         request=request, user=user, url="@@tfa-add"
                     )
+                    message = _("Set up two-factor authentication to log in.")
                 came_from = request.get("came_from", "")
                 if came_from:
                     signed_url = f"{signed_url}&next_url={quote(came_from)}"
 
-                # XXX: an error status message is needed if using the login popup,
-                # otherwise it is automatically closed
-                api.portal.show_message("TOKEN_REQUIRED", request, type="error")
+                api.portal.show_message(message, request, type="info")
                 response.redirect(signed_url, lock=1)
                 return None
         return None

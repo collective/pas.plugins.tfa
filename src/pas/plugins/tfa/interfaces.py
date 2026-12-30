@@ -1,9 +1,39 @@
 """Module where all interfaces, events and exceptions live."""
 
+from pas.plugins.tfa import _
+from zope import schema
+from zope.interface import Interface
 from zope.publisher.interfaces.browser import IDefaultBrowserLayer
+from zope.schema.vocabulary import SimpleTerm
+from zope.schema.vocabulary import SimpleVocabulary
 
 OTP_CHALLENGE_KEY = "pas.plugins.tfa.otp_challenge"
+NEW_SECRET_KEY = "pas.plugins.tfa.new_secret"
+
+POLICY_OPTIONAL = "optional"
+POLICY_REQUIRED = "required"
 
 
 class IPasPluginsOtpLayer(IDefaultBrowserLayer):
     """Marker interface that defines a browser layer."""
+
+
+class ITFASettings(Interface):
+    """Settings of the two-factor authentication control panel."""
+
+    policy = schema.Choice(
+        title=_("Two-factor authentication"),
+        description=_(
+            "Optional: each user decides whether to set up two-factor "
+            "authentication. Required: users without two-factor authentication "
+            "must set it up the next time they log in, and can't turn it off."
+        ),
+        vocabulary=SimpleVocabulary(
+            [
+                SimpleTerm(POLICY_OPTIONAL, POLICY_OPTIONAL, _("Optional")),
+                SimpleTerm(POLICY_REQUIRED, POLICY_REQUIRED, _("Required")),
+            ]
+        ),
+        default=POLICY_OPTIONAL,
+        required=True,
+    )
