@@ -56,8 +56,9 @@ class TestFunctionalForms(FunctionalBase):
         member = self._getMember(TEST_USER_NAME)
         secret = member.getProperty("two_factor_authentication_secret")
 
-        # the secret is not empty
-        self.assertTrue(secret, "The secret should not be empty")
+        # the secret is not empty, and temporary until the first valid code
+        self.assertTrue(secret.startswith("temp-"), "The secret should be temporary")
+        secret = secret[len("temp-") :]
 
         # use the secret, we didn't scan the qr-code in tests
         totp = pyotp.TOTP(secret)
@@ -86,8 +87,9 @@ class TestFunctionalForms(FunctionalBase):
         member = self._getMember(TEST_USER_NAME)
         secret = member.getProperty("two_factor_authentication_secret")
 
-        # the secret is not empty
-        self.assertTrue(secret, "The secret should not be empty")
+        # the secret is not empty, and temporary until the first valid code
+        self.assertTrue(secret.startswith("temp-"), "The secret should be temporary")
+        secret = secret[len("temp-") :]
 
         # use the secret, we didn't scan the qr-code in tests
         totp = pyotp.TOTP(secret)
@@ -195,3 +197,35 @@ class TestFunctionalForms(FunctionalBase):
         browser.getControl(name="buttons.login").click()
         self.assertIn("@@tfa-add", browser.url)
         self.assertIn("data:image/png", browser.contents)
+
+    def test_tfaddform_again_after_closing_it(self):
+        # A user who closes the QR code page without entering a code
+        # gets the QR code again at the next login.
+        for _i in range(2):
+            browser = self._anon_browser()
+            browser.open(f"{self.portal.absolute_url()}/login")
+            browser.getControl(name="__ac_name").value = TEST_USER_NAME
+            browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+            browser.getControl(name="buttons.login").click()
+            self.assertIn("@@tfa-add", browser.url)
+
+    def test_tfaddform_secret_permanent_after_valid_code(self):
+        import pyotp
+
+        browser = self._anon_browser()
+        browser.open(f"{self.portal.absolute_url()}/login")
+        browser.getControl(name="__ac_name").value = TEST_USER_NAME
+        browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+        browser.getControl(name="buttons.login").click()
+        secret = self._getMember(TEST_USER_NAME).getProperty(
+            "two_factor_authentication_secret"
+        )[len("temp-") :]
+        browser.getControl(name="form.widgets.token").value = pyotp.TOTP(secret).now()
+        browser.getControl(name="form.buttons.verify").click()
+        self.assertIn("Welcome! You are now logged in", browser.contents)
+        self.assertEqual(
+            secret,
+            self._getMember(TEST_USER_NAME).getProperty(
+                "two_factor_authentication_secret"
+            ),
+        )
