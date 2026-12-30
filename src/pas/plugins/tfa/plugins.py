@@ -241,6 +241,10 @@ class TFAPlugin(BasePlugin):
                     # TODO: instead of creating a temporary secret, send the signed secret in the response
                     # and verify it later (?)
                     # FIX: if I start to add a new secret, the old one is lost
+                    # Keep the new secret temporary until the user enters a
+                    # valid code, so closing the QR code page doesn't lock
+                    # them out.
+                    get_or_create_secret(user, prefix="temp-")
                     signed_url = sign_user_data(
                         request=request, user=user, url="@@tfa-add"
                     )
