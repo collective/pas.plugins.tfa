@@ -1,0 +1,1 @@
+Require the signature from the password step when logging in with a code via JSON (login + otp). Before, a valid code alone logged a user in, on any URL. @login now returns this signature, send it back with the code. @jladage

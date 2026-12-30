@@ -1,4 +1,6 @@
 from . import logger
+from BTrees.OOBTree import OOBTree
+from datetime import datetime
 from io import BytesIO
 from plone import api
 from plone.keyring.interfaces import IKeyManager
@@ -10,6 +12,7 @@ from zope.i18n import translate
 
 import base64
 import hashlib
+import hmac
 import pyotp
 import qrcode
 import time
@@ -17,13 +20,11 @@ import time
 SIGNATURE_LIFETIME = 600
 
 
-def sign_data(**kwargs):
-    if kwargs.get("secret_key"):
-        kwargs["secret_key"] = kwargs["secret_key"].replace("temp-", "")
-    signature = hashlib.sha256(
-        "&".join(f"{k}={v}" for k, v in sorted(kwargs.items())).encode()
-    ).hexdigest()
-    return signature
+def sign_data(secret_key="", **kwargs):
+    """HMAC-SHA256 of the sorted keyword arguments, keyed with secret_key."""
+    secret_key = secret_key.replace("temp-", "")
+    message = "&".join(f"{k}={v}" for k, v in sorted(kwargs.items()))
+    return hmac.new(secret_key.encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
 def sign_url(login, secret_key, lifetime=SIGNATURE_LIFETIME, url=""):
@@ -181,8 +182,11 @@ def validate_user_data(request, user):
     else:
         user_secret_temp = False
     login = request.get("login")
-    valid_until = int(request.get("valid_until"))
     reason = []
+    try:
+        valid_until = int(request.get("valid_until"))
+    except (TypeError, ValueError):
+        return SignatureValidationResult(result=False, reason=["missing data"])
     if valid_until < int(time.time()):
         reason.append("token expired")
         result = False
@@ -196,7 +200,9 @@ def validate_user_data(request, user):
             valid_until,
             signature,
         )
-        if signature == request.get("signature"):
+        if hmac.compare_digest(
+            signature.encode(), str(request.get("signature", "")).encode()
+        ):
             if user_secret_temp:
                 user.setMemberProperties(
                     {"two_factor_authentication_secret": user_secret}
@@ -275,11 +281,37 @@ def validate_token(token, user=None, user_secret=None, interval=30):
     # TODO: il token va validato secondo l'algoritmo definito dal 'device' impostato
     # per l'user per gli SMS  si potrebbe eventualmente pensare di usare HOTP al posto
     # di TOTP, per ovviare al problema del tempo di validità del token
-    validation_result = pyotp.TOTP(user_secret, interval=interval).verify(token)
+    totp = pyotp.TOTP(user_secret, interval=interval)
+    validation_result = totp.verify(token)
     logger.debug("validate_token: %s", validation_result)
+    if validation_result and user is not None:
+        validation_result = accept_timecode(user.getId(), totp.timecode(datetime.now()))
     if user_secret_temp and validation_result:
         user.setMemberProperties({"two_factor_authentication_secret": user_secret})
     return validation_result
+
+
+def accept_timecode(user_id, timecode):
+    """
+    Accept each code only once: refuse a time step at or before the last
+    one used by this user. The last used time steps are kept on the plugin.
+
+    :param string user_id:
+    :param int timecode:
+    :return bool:
+    """
+    from .setuphandlers import PLUGIN_ID
+
+    plugin = api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
+    if plugin is None:
+        return True
+    used = getattr(plugin, "_used_timecodes", None)
+    if used is None:
+        used = plugin._used_timecodes = OOBTree()
+    if used.get(user_id, -1) >= timecode:
+        return False
+    used[user_id] = timecode
+    return True
 
 
 def extract_ip_address_from_request(request=None):
@@ -322,7 +354,8 @@ def get_barcode_image(username, domain, secret):
     """
 
     url = f"otpauth://totp/{username}@{domain}?secret={secret}"
-    image = qrcode.make(url)
+    # box_size 8 instead of the default 10: 20% smaller, still easy to scan
+    image = qrcode.make(url, box_size=8)
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     img_str = base64.b64encode(buffer.getvalue())
