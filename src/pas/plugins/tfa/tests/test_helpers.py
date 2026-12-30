@@ -34,19 +34,22 @@ class TestIntegrationHelpers(unittest.TestCase):
         from pas.plugins.tfa.helpers import sign_data
 
         import hashlib
+        import hmac
 
         signature1 = sign_data(
             secret_key="tmp-123",
             name="john doe",
         )
 
-        signature2 = hashlib.sha256(b"name=john doe&secret_key=tmp-123").hexdigest()
+        signature2 = hmac.new(b"tmp-123", b"name=john doe", hashlib.sha256).hexdigest()
 
+        # the temp- prefix of a secret is not part of the key
         signature3 = sign_data(
+            secret_key="temp-123",
             name="john doe",
         )
 
-        signature4 = hashlib.sha256(b"name=john doe").hexdigest()
+        signature4 = hmac.new(b"123", b"name=john doe", hashlib.sha256).hexdigest()
 
         self.assertEqual(signature1, signature2)
         self.assertEqual(signature3, signature4)

@@ -189,7 +189,11 @@ class TestRequired(SetupBase):
         response = requests.post(
             f"{self.portal_url}/@login",
             headers={"Accept": "application/json"},
-            json={"login": TEST_USER_NAME, "otp": pyotp.TOTP(secret).now()},
+            json={
+                "login": TEST_USER_NAME,
+                "otp": pyotp.TOTP(secret).now(),
+                "signature": data["signature"],
+            },
         )
         transaction.commit()
         self.assertIn("token", response.json())
