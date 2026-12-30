@@ -195,7 +195,7 @@ class TFAPlugin(BasePlugin):
             # TODO: if request is restapi @login
             # if request.getHeader("Accept") == "application/json":
             if credentials.get("extractor") == "jwt" and "token" in credentials:
-                logger.debug("JWT extractor found %s", credentials)
+                logger.debug("JWT extractor found %s", sorted(credentials))
                 return
 
             credentials.clear()

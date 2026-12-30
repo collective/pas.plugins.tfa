@@ -106,7 +106,7 @@ class TokenForm(AutoExtensibleForm, form.Form):
                 )
                 return
 
-        logger.debug("validate token %s %s", user, token)
+        logger.debug("validate token for %s", user)
         valid_token = validate_token(token, user=user)
         # self.context.plone_log(valid_token)
         # self.context.plone_log(token)

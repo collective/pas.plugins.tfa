@@ -261,3 +261,25 @@ class TestFunctionalForms(FunctionalBase):
             browser.getControl(name="form.widgets.token").value = token
             browser.getControl(name="form.buttons.verify").click()
             self.assertIn(expected, browser.contents)
+
+    def test_no_secrets_in_debug_log(self):
+        from pas.plugins.tfa.helpers import get_or_create_secret
+
+        import pyotp
+
+        member = self._getMember(TEST_USER_NAME)
+        secret = get_or_create_secret(member)
+
+        with self.assertLogs("pas.plugins.tfa", level="DEBUG") as logs:
+            browser = self._anon_browser()
+            browser.open(f"{self.portal.absolute_url()}/login")
+            browser.getControl(name="__ac_name").value = TEST_USER_NAME
+            browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+            browser.getControl(name="buttons.login").click()
+            token = pyotp.TOTP(secret).now()
+            browser.getControl(name="form.widgets.token").value = token
+            browser.getControl(name="form.buttons.verify").click()
+        self.assertIn("Welcome! You are now logged in", browser.contents)
+        output = "\n".join(logs.output)
+        self.assertNotIn(secret, output)
+        self.assertNotIn(token, output)
