@@ -14,7 +14,14 @@
         i18n:translate=""
     >Two-factor authentication</h1>
 
-    <tal:active condition="view/active">
+    <tal:codes condition="view/recovery_codes">
+      <p class="lead"
+         i18n:translate=""
+      >Two-factor authentication is on.</p>
+      <tal:block replace="structure view/recovery_codes" />
+    </tal:codes>
+
+    <tal:active condition="python:view.active and not view.recovery_codes">
       <p class="lead"
          i18n:translate=""
       >Two-factor authentication is on. When you log in, you enter a code from your authenticator app after your password.</p>
@@ -22,6 +29,31 @@
       <p tal:condition="view/required"
          i18n:translate=""
       >Two-factor authentication is required on this site, so it can't be turned off.</p>
+
+      <h2 i18n:translate="">Recovery codes</h2>
+      <p i18n:translate="">
+        You have
+        <span tal:content="view/recovery_codes_left"
+              i18n:name="count"
+        >10</span>
+        recovery codes left. Making new codes replaces the old ones.
+      </p>
+      <form method="post"
+            tal:attributes="
+              action request/getURL;
+            "
+      >
+        <button class="btn btn-secondary mb-3"
+                name="form.buttons.recovery"
+                type="submit"
+                i18n:translate=""
+        >Make new recovery codes</button>
+        <input tal:replace="structure context/@@authenticator/authenticator" />
+      </form>
+
+      <h2 tal:condition="view/can_disable"
+          i18n:translate=""
+      >Turn off</h2>
 
       <form method="post"
             tal:condition="view/can_disable"

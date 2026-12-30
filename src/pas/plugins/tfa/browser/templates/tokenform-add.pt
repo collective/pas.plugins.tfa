@@ -16,50 +16,54 @@
         tal:content="view/form_instance/label"
     >Two-step verification</h1>
 
-    <p i18n:translate="">Please scan the Barcode with your TOTP App and enter the verification code in the form</p>
+    <tal:codes condition="view/form_instance/recovery_codes">
+      <tal:block replace="structure view/form_instance/recovery_codes" />
+    </tal:codes>
 
-    <!-- QR code and form side by side on wide screens, so the input is
-         visible without scrolling -->
-    <div class="row align-items-center">
+    <tal:setup condition="not:view/form_instance/recovery_codes">
+      <!-- QR code and form side by side on wide screens, so the input is
+           visible without scrolling -->
+      <div class="row align-items-center">
 
-      <div class="col-md-auto">
-        <!-- render the barcode image-->
-        <tal:block content="structure python:view.barcode" />
-      </div>
+        <div class="col-md-auto">
+          <!-- render the barcode image-->
+          <tal:block content="structure python:view.barcode" />
+        </div>
 
-      <div class="col-md">
-        <!-- the verification form, pat-formautofocus focuses the code input -->
-        <form class="pat-formautofocus"
-              enctype="multipart/form-data"
-              tal:attributes="
-                id view/form_instance/id;
-                action view/form_instance/action;
-                method view/form_instance/method;
-              "
-        >
-
-          <tal:field tal:replace="structure view/form_instance/widgets/token/@@ploneform-render-widget" />
-
-          <div class="formControls"
-               tal:condition="view/form_instance/actions/values|nothing"
+        <div class="col-md">
+          <!-- the verification form, pat-formautofocus focuses the code input -->
+          <form class="pat-formautofocus"
+                enctype="multipart/form-data"
+                tal:attributes="
+                  id view/form_instance/id;
+                  action view/form_instance/action;
+                  method view/form_instance/method;
+                "
           >
 
-            <tal:block repeat="action view/form_instance/actions/values">
-              <input type="submit"
-                     tal:replace="structure action/render"
-              />
-            </tal:block>
+            <tal:field tal:replace="structure view/form_instance/widgets/token/@@ploneform-render-widget" />
 
-          </div>
+            <div class="formControls"
+                 tal:condition="view/form_instance/actions/values|nothing"
+            >
 
-          <tal:block tal:condition="view/form_instance/enableCSRFProtection|nothing"
-                     tal:replace="structure context/@@authenticator/authenticator"
-          />
+              <tal:block repeat="action view/form_instance/actions/values">
+                <input type="submit"
+                       tal:replace="structure action/render"
+                />
+              </tal:block>
 
-        </form>
+            </div>
+
+            <tal:block tal:condition="view/form_instance/enableCSRFProtection|nothing"
+                       tal:replace="structure context/@@authenticator/authenticator"
+            />
+
+          </form>
+        </div>
+
       </div>
-
-    </div>
+    </tal:setup>
 
   </metal:block>
 

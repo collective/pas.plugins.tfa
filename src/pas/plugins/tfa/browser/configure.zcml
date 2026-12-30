@@ -44,6 +44,14 @@
       />
 
   <browser:page
+      name="tfa-recovery-codes"
+      for="plone.base.interfaces.INavigationRoot"
+      class=".recovery.RecoveryCodesView"
+      permission="zope2.View"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      />
+
+  <browser:page
       name="tfa-controlpanel"
       for="plone.base.interfaces.IPloneSiteRoot"
       class=".controlpanel.TFAControlPanelView"

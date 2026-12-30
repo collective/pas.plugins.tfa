@@ -1,0 +1,59 @@
+<div class="tfa-recovery-codes mb-3"
+     data-tfa-recovery-codes
+     i18n:domain="pas.plugins.tfa"
+>
+  <h2 i18n:translate="">Your recovery codes</h2>
+  <p i18n:translate="">If you lose your phone, you can log in with one of these codes instead of a code from the app. Each code works once.</p>
+  <p i18n:translate="">Store them somewhere safe, for example in a password manager. They are not shown again.</p>
+
+  <pre class="border rounded p-3"
+       tal:content="view/text"
+  >abcde-fghjk</pre>
+
+  <div class="mb-3">
+    <button class="btn btn-outline-secondary"
+            type="button"
+            data-tfa-download="recovery-codes.txt"
+            i18n:translate=""
+    >Download</button>
+    <button class="btn btn-outline-secondary"
+            type="button"
+            data-tfa-copy="Copied"
+            i18n:attributes="data-tfa-copy"
+            i18n:translate=""
+    >Copy</button>
+  </div>
+
+  <form method="get"
+        tal:attributes="
+          action string:${context/@@plone_portal_state/navigation_root_url}/@@tfa-recovery-codes;
+        "
+  >
+    <input name="next_url"
+           type="hidden"
+           tal:attributes="
+             value view/next_url;
+           "
+    />
+    <div class="form-check mb-3">
+      <input class="form-check-input"
+             id="tfa-codes-stored"
+             required
+             type="checkbox"
+             data-tfa-stored
+      />
+      <label class="form-check-label"
+             for="tfa-codes-stored"
+             i18n:translate=""
+      >I have stored my recovery codes</label>
+    </div>
+    <div class="formControls">
+      <button class="btn btn-primary"
+              name="form.buttons.continue"
+              type="submit"
+              value="continue"
+              i18n:translate=""
+      >Continue</button>
+    </div>
+  </form>
+</div>

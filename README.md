@@ -63,6 +63,11 @@ opens a page with a QR code for an authenticator app. 2FA is switched on after
 the user enters a valid code from the app. On the same page, users turn 2FA off
 again with a valid code.
 
+After setting up 2FA, users get 10 recovery codes, to download or copy, and
+have to confirm they stored them before they continue. At the code step of the
+login, a recovery code works instead of a code from the app, once. Only hashes
+of the codes are stored; users can make a new set on the same page.
+
 In the control panel, "Two-factor authentication" (in the Users section) sets
 whether 2FA is:
 
@@ -72,8 +77,8 @@ whether 2FA is:
   2FA off.
 
 To reset 2FA for a user, go to the Users control panel, select the user and
-uncheck 'Two Factor Authentication'. This also removes the user's secret, so
-the old authenticator app no longer works. With 2FA *Required*, the user sets
+uncheck 'Two Factor Authentication'. This also removes the user's secret and
+recovery codes, so the old authenticator app and codes no longer work. With 2FA *Required*, the user sets
 it up again at the next login.
 
 ## Test the package in a Testenvironment
