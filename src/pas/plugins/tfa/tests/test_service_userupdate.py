@@ -199,3 +199,31 @@ class ServiceEndpointUserUpdateFunctionalTest(FunctionalBase):
             patchedMemberProperties,
             "Member properties should be equal",
         )
+
+    def test_userpatch_without_otp(self):
+        import json
+        import requests
+
+        # login, 2FA is not enabled for this user
+        response = requests.post(
+            f"{self.portal.absolute_url()}/@login",
+            headers={"Accept": "application/json"},
+            json={"login": self.userid, "password": self.pwd},
+        )
+        transaction.commit()
+        token = json.loads(response.text).get("token")
+
+        # a normal profile update does not send two_factor_authentication_otp
+        response = requests.patch(
+            f"{self.portal.absolute_url()}/@users/{self.userid}",
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {token}",
+            },
+            json={"fullname": "User One"},
+        )
+        self.assertEqual(204, response.status_code)
+        transaction.commit()
+
+        member = self._getMember(self.userid)
+        self.assertEqual("User One", member.getProperty("fullname"))
