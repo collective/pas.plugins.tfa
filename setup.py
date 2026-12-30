@@ -3,7 +3,6 @@
 from setuptools import find_namespace_packages
 from setuptools import setup
 
-
 long_description = "\n\n".join(
     [
         open("README.md").read(),
@@ -27,12 +26,11 @@ setup(
         "Framework :: Plone :: Addon",
         "Framework :: Plone :: 6.0",
         "Programming Language :: Python",
-        "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
         "Operating System :: OS Independent",
-        "License :: OSI Approved :: GNU General Public License v2 (GPLv2)",
     ],
     keywords="Python Plone CMS",
     author="mamico",
@@ -44,14 +42,13 @@ setup(
         "Tracker": "https://github.com/collective/pas.plugins.tfa/issues",
         # 'Documentation': 'https://pas.plugins.tfa.readthedocs.io/en/latest/',
     },
-    license="GPL version 2",
+    license_expression="GPL-2.0-only",
     packages=find_namespace_packages("src", exclude=["ez_setup"]),
     package_dir={"": "src"},
     include_package_data=True,
     zip_safe=False,
-    python_requires=">=3.9",
+    python_requires=">=3.10",
     install_requires=[
-        "setuptools",
         "plone.api",
         "plone.restapi",
         "pyotp",

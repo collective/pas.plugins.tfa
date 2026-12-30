@@ -14,7 +14,6 @@ import pyotp
 import qrcode
 import time
 
-
 SIGNATURE_LIFETIME = 600
 
 
@@ -79,8 +78,7 @@ def get_or_create_secret(user=None, overwrite=False, prefix=""):
     if not overwrite:
         secret = user.getProperty("two_factor_authentication_secret", None)
         if isinstance(secret, str) and secret:
-            if secret.startswith(prefix):
-                secret = secret[len(prefix) :]  # noqa
+            secret = secret.removeprefix(prefix)
             return secret
     secret = pyotp.random_base32()
     user.setMemberProperties(

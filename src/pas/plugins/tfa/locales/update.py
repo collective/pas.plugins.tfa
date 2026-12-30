@@ -1,10 +1,10 @@
+from pathlib import Path
+
 import os
-import pkg_resources
 import subprocess
 
-
 domain = "pas.plugins.tfa"
-os.chdir(pkg_resources.resource_filename(domain, ""))
+os.chdir(Path(__file__).parent.parent)
 os.chdir("../../../")
 target_path = "src/pas/tfa/"
 locale_path = target_path + "locales/"
