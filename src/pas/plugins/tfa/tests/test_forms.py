@@ -149,6 +149,7 @@ class TestFunctionalForms(FunctionalBase):
 
     def test_tfaform_no_redirect_outside_site(self):
         from pas.plugins.tfa.helpers import get_or_create_secret
+        from pas.plugins.tfa.setuphandlers import PLUGIN_ID
 
         import pyotp
 
@@ -162,6 +163,10 @@ class TestFunctionalForms(FunctionalBase):
                 f"{self.portal.absolute_url()}/news?a=1&b=2",
             ),
         ):
+            # Each code is accepted only once: forget the code of the
+            # previous login, which may have used the same time step.
+            used = getattr(self.portal.acl_users[PLUGIN_ID], "_used_timecodes", {})
+            used.pop(member.getId(), None)
             browser = self._anon_browser()
             browser.open(f"{self.portal.absolute_url()}/login")
             browser.getControl(name="__ac_name").value = TEST_USER_NAME
@@ -229,3 +234,30 @@ class TestFunctionalForms(FunctionalBase):
                 "two_factor_authentication_secret"
             ),
         )
+
+    def test_tfaform_code_only_once(self):
+        from pas.plugins.tfa.helpers import get_or_create_secret
+
+        import pyotp
+        import time
+
+        member = self._getMember(TEST_USER_NAME)
+        secret = get_or_create_secret(member)
+        totp = pyotp.TOTP(secret)
+        # stay within one 30 second time step
+        while totp.interval - time.time() % totp.interval < 5:
+            time.sleep(1)
+        token = totp.now()
+
+        for expected in (
+            "Welcome! You are now logged in",
+            "Invalid token or token expired",
+        ):
+            browser = self._anon_browser()
+            browser.open(f"{self.portal.absolute_url()}/login")
+            browser.getControl(name="__ac_name").value = TEST_USER_NAME
+            browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+            browser.getControl(name="buttons.login").click()
+            browser.getControl(name="form.widgets.token").value = token
+            browser.getControl(name="form.buttons.verify").click()
+            self.assertIn(expected, browser.contents)
