@@ -6,7 +6,6 @@ from zope.i18nmessageid import MessageFactory
 
 import logging
 
-
 try:
     from iw.rejectanonymous import addValidSubparts
 
