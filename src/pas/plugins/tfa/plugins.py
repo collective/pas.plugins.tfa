@@ -23,6 +23,7 @@ from .helpers import validate_token
 from .interfaces import NEW_SECRET_KEY
 from .interfaces import OTP_CHALLENGE_KEY
 from .recovery import use_recovery_code
+from .remember import is_remembered_device
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
 from plone import api
@@ -202,6 +203,11 @@ class TFAPlugin(BasePlugin):
             if credentials.get("extractor") == "jwt" and "token" in credentials:
                 logger.debug("JWT extractor found %s", credentials)
                 return
+
+            if is_remembered_device(request, user):
+                # The code step is skipped on a remembered device: leave the
+                # credentials to the other plugins, as without 2FA.
+                return None
 
             credentials.clear()
 
