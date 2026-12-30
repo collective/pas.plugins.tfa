@@ -1,0 +1,1 @@
+Return False from validate_token when the user has no secret yet, instead of an error from newer pyotp releases. Make the QR code test independent of the qrcode release. @jladage
