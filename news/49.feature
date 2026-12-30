@@ -1,0 +1,1 @@
+Add a control panel setting "Warn users to enable 2FA to improve security after login, if not enabled". When it is on and 2FA is optional, users without 2FA see a warning with a "Set up 2FA now" link below the login message. The README describes a user adoption strategy, from optional to required in steps. @jladage

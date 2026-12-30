@@ -53,8 +53,10 @@ setup(
         "plone.restapi",
         "pyotp",
         "Products.GenericSetup",
+        "Products.PlonePAS",
         "Products.PluggableAuthService",
         "Products.statusmessages",
+        "plone.app.layout",
         "plone.app.registry",
         "plone.app.users",
         "plone.autoform",
@@ -66,6 +68,7 @@ setup(
         "Zope",
         "z3c.form",
         "qrcode",
+        "webauthn>=2.4",
     ],
     extras_require={
         "test": [
@@ -76,6 +79,9 @@ setup(
             "plone.base",
             "plone.app.robotframework[debug]",
             "requests",
+            # A software passkey in test_passkeys.
+            "cbor2",
+            "cryptography",
         ],
     },
     entry_points="""

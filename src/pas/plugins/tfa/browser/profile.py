@@ -1,4 +1,5 @@
-from pas.plugins.tfa.recovery import remove_recovery_codes
+from pas.plugins.tfa.account import forget_user
+from pas.plugins.tfa.account import NEW_SECRET
 from plone import api
 from plone.app.users.browser.userdatapanel import UserDataPanel
 from plone.z3cform.fieldsets.extensible import FormExtender
@@ -20,13 +21,17 @@ class UserDataPanelExtender(FormExtender):
 
 
 def reset_secret_when_disabled(event):
-    """An administrator turned 2FA off for a user: drop the secret and the
-    recovery codes too, so they don't work when 2FA is turned on again."""
+    """An administrator turned 2FA off for a user: drop the secret, the
+    recovery codes and the passkeys too, so they don't work when 2FA is
+    turned on again (a lost or stolen phone)."""
     form = event.context
     if not isinstance(form, UserDataPanel):
         return
     if event.data.get("two_factor_authentication_enabled", True) is False:
         form.member.setMemberProperties(
-            mapping={"two_factor_authentication_secret": ""}
+            mapping={
+                "two_factor_authentication_secret": "",
+                NEW_SECRET: "",
+            }
         )
-        remove_recovery_codes(form.member.getId())
+        forget_user(form.member.getId())

@@ -21,7 +21,7 @@
       <tal:block replace="structure view/recovery_codes" />
     </tal:codes>
 
-    <tal:active condition="python:view.active and not view.recovery_codes">
+    <tal:active condition="python:view.active and not view.recovery_codes and not view.secret">
       <p class="lead"
          i18n:translate=""
       >Two-factor authentication is on. When you log in, you enter a code from your authenticator app after your password.</p>
@@ -43,6 +43,19 @@
               action request/getURL;
             "
       >
+        <div class="mb-3">
+          <label class="form-label"
+                 for="tfa-recovery-code"
+                 i18n:translate=""
+          >To make new recovery codes, enter the code from your authenticator app, or one of your recovery codes</label>
+          <input class="form-control"
+                 id="tfa-recovery-code"
+                 autocomplete="one-time-code"
+                 name="current_code"
+                 required
+                 type="text"
+          />
+        </div>
         <button class="btn btn-secondary mb-3"
                 name="form.buttons.recovery"
                 type="submit"
@@ -50,6 +63,36 @@
         >Make new recovery codes</button>
         <input tal:replace="structure context/@@authenticator/authenticator" />
       </form>
+
+      <tal:reset condition="view/can_reset">
+        <h2 i18n:translate="">Reset</h2>
+        <p i18n:translate="">For a new phone or authenticator app, set up two-factor authentication again with a new key. Your current app keeps working until you enter a valid code from the new one.</p>
+        <form method="post"
+              tal:attributes="
+                action request/getURL;
+              "
+        >
+          <div class="mb-3">
+            <label class="form-label"
+                   for="tfa-reset-code"
+                   i18n:translate=""
+            >To reset two-factor authentication, enter the code from your authenticator app, or a recovery code if you lost your phone</label>
+            <input class="form-control"
+                   id="tfa-reset-code"
+                   autocomplete="one-time-code"
+                   name="code"
+                   required
+                   type="text"
+            />
+          </div>
+          <button class="btn btn-secondary"
+                  name="form.buttons.setup"
+                  type="submit"
+                  i18n:translate=""
+          >Reset 2FA</button>
+          <input tal:replace="structure context/@@authenticator/authenticator" />
+        </form>
+      </tal:reset>
 
       <h2 tal:condition="view/can_disable"
           i18n:translate=""
@@ -84,7 +127,11 @@
       </form>
     </tal:active>
 
-    <tal:setup condition="python:not view.active and view.secret">
+    <tal:setup condition="view/secret">
+      <p class="lead"
+         tal:condition="view/active"
+         i18n:translate=""
+      >Your current authenticator app keeps working until you enter a valid code from the new one.</p>
       <form method="post"
             tal:attributes="
               action request/getURL;

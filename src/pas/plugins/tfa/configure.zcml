@@ -48,6 +48,13 @@
       name="pas.plugins.tfa-hiddenprofiles"
       />
 
+  <!-- A new user with the id of a deleted user must not get its passkeys
+       and recovery codes -->
+  <subscriber
+      for="Products.PluggableAuthService.interfaces.events.IPrincipalDeletedEvent"
+      handler=".account.principal_deleted"
+      />
+
   <!-- -*- extra stuff goes here -*- -->
 
 </configure>

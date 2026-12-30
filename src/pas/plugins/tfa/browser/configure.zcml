@@ -74,4 +74,18 @@
       handler=".profile.reset_secret_when_disabled"
       />
 
+  <!-- -*- after login, a warning for users without 2FA -*- -->
+  <subscriber
+      for="Products.PlonePAS.interfaces.events.IUserLoggedInEvent"
+      handler=".warning.warn_after_login"
+      />
+
+  <browser:viewlet
+      name="pas.plugins.tfa.warning"
+      manager="plone.app.layout.viewlets.interfaces.IGlobalStatusMessage"
+      class=".warning.TFAWarningViewlet"
+      permission="zope2.View"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      />
+
 </configure>

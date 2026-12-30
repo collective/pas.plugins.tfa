@@ -1,0 +1,1 @@
+A password with a wrong code or a wrong signature in the JSON body (login, password, otp) no longer logs the user in. Before, every service except `@login` ran as that user, so the password alone was enough, for example to make new recovery codes. @jladage

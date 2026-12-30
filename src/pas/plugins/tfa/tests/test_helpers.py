@@ -101,8 +101,8 @@ class TestIntegrationHelpers(unittest.TestCase):
         # use a dummy domain
         domain = "dummy-host.local"
 
-        # use a dummy secret
-        secret = "12345"
+        # use a dummy secret, in base32 like a real one
+        secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 
         base64_image = get_barcode_image(
             testuser.getId(),

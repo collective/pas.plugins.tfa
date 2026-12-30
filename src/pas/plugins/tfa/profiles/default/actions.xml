@@ -38,4 +38,30 @@
     </object>
 
   </object>
+
+  <!-- The personal tools menu of Volto (plone.volto) -->
+  <object meta_type="CMF Action Category"
+          name="personal_tools"
+  >
+    <object insert-after="preferences"
+            meta_type="CMF Action"
+            name="tfa"
+            i18n:domain="pas.plugins.tfa"
+    >
+      <property name="title"
+                i18n:translate=""
+      >Two-factor authentication</property>
+      <property name="description"
+                i18n:translate=""
+      />
+      <property name="url_expr">string:/two-factor-authentication</property>
+      <property name="link_target" />
+      <property name="icon_expr">string:shield-lock</property>
+      <property name="available_expr">python:member is not None</property>
+      <property name="permissions">
+        <element value="Set own properties" />
+      </property>
+      <property name="visible">True</property>
+    </object>
+  </object>
 </object>

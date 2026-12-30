@@ -21,4 +21,67 @@
       name="@users"
       />
 
+  <plone:service
+      method="GET"
+      factory=".userschema.UserSchemaGet"
+      for="Products.CMFCore.interfaces.ISiteRoot"
+      permission="zope2.View"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@userschema"
+      />
+
+  <plone:service
+      method="GET"
+      factory=".tfa.TFAGet"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@tfa"
+      />
+
+  <plone:service
+      method="POST"
+      factory=".tfa.TFAPost"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@tfa"
+      />
+
+  <plone:service
+      method="GET"
+      factory=".passkeys.PasskeysGet"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@passkeys"
+      />
+
+  <plone:service
+      method="POST"
+      factory=".passkeys.PasskeysPost"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@passkeys"
+      />
+
+  <plone:service
+      method="DELETE"
+      factory=".passkeys.PasskeysDelete"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="cmf.SetOwnProperties"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@passkeys"
+      />
+
+  <plone:service
+      method="POST"
+      factory=".passkeys.PasskeyLogin"
+      for="plone.base.interfaces.IPloneSiteRoot"
+      permission="zope.Public"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@passkey-login"
+      />
+
 </configure>

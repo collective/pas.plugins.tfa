@@ -9,6 +9,9 @@ from zope.schema.vocabulary import SimpleVocabulary
 
 OTP_CHALLENGE_KEY = "pas.plugins.tfa.otp_challenge"
 NEW_SECRET_KEY = "pas.plugins.tfa.new_secret"
+RECOVERY_CODES_KEY = "pas.plugins.tfa.recovery_codes"
+# Set on the request when a code was refused because of too many wrong codes.
+LOCKED_KEY = "pas.plugins.tfa.locked"
 
 POLICY_OPTIONAL = "optional"
 POLICY_REQUIRED = "required"
@@ -43,6 +46,19 @@ class ITFASettings(Interface):
         description=_(
             'Shows a checkbox "Remember this device for 30 days" at the code '
             "step. On a remembered device, logging in needs only the password."
+        ),
+        default=False,
+        required=False,
+    )
+
+    warn_without_tfa = schema.Bool(
+        title=_(
+            "Warn users to enable 2FA to improve security after login, if not enabled"
+        ),
+        description=_(
+            "After login, users without two-factor authentication see a warning "
+            "with a link to set it up. Only when two-factor authentication is "
+            "optional."
         ),
         default=False,
         required=False,
