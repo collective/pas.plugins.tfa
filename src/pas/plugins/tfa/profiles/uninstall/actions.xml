@@ -9,4 +9,11 @@
             remove="True"
     />
   </object>
+  <object meta_type="CMF Action Category"
+          name="personal_tools"
+  >
+    <object name="tfa"
+            remove="True"
+    />
+  </object>
 </object>

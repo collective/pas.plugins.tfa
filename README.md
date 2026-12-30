@@ -133,10 +133,15 @@ the `token`.
 
 The control panel settings are at `@controlpanels/tfa-settings`.
 
-`@userschema` lists the 2FA fields only for users who can manage users. On
-their own account, `PATCH @users` refuses changes to the 2FA fields (400):
-users turn 2FA on and off with `@tfa`. When an administrator turns 2FA off for
-a user, the key and the recovery codes are removed.
+The authenticator key is never in `@users` or `@userschema`. `@userschema`
+lists the 2FA checkbox only for users who can manage users. On their own
+account, `PATCH @users` refuses changes to the 2FA fields (400): users turn 2FA
+on and off with `@tfa`. When an administrator turns 2FA off for a user, the
+key and the recovery codes are removed.
+
+For Volto (plone.volto), the `personal_tools` actions get "Two-factor
+authentication", linking to `/two-factor-authentication`, the page of
+[volto-mfa](https://github.com/collective/volto-mfa).
 
 ## Test the package in a Testenvironment
 

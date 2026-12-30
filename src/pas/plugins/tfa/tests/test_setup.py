@@ -64,6 +64,10 @@ class TestSetup(unittest.TestCase):
             "optional",
         )
 
+    def test_volto_personal_tools(self):
+        action = self.portal.portal_actions.personal_tools.tfa
+        self.assertEqual(action.url_expr, "string:/two-factor-authentication")
+
 
 class TestUninstall(unittest.TestCase):
     layer = PAS_PLUGINS_OTP_INTEGRATION_TESTING
@@ -97,6 +101,7 @@ class TestUninstall(unittest.TestCase):
             "pas.plugins.tfa", [a.getId() for a in controlpanel.listActions()]
         )
         self.assertNotIn("tfa-setup", self.portal.portal_actions.user.objectIds())
+        self.assertNotIn("tfa", self.portal.portal_actions.personal_tools.objectIds())
         self.assertIsNone(
             api.portal.get_registry_record(
                 "pas.plugins.tfa.interfaces.ITFASettings.policy", default=None
