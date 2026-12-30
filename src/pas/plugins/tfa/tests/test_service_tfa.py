@@ -1,5 +1,6 @@
 from pas.plugins.tfa.interfaces import ITFASettings
 from pas.plugins.tfa.recovery import count_recovery_codes
+from pas.plugins.tfa.recovery import generate_recovery_codes
 from pas.plugins.tfa.remember import COOKIE_NAME
 from pas.plugins.tfa.tests.test_setup_view import SetupBase
 from plone import api
@@ -195,3 +196,103 @@ class TestLoginService(SetupBase):
         self.set_tfa(True, secret)
         response = self.login(otp=pyotp.TOTP(secret).now(), remember=True)
         self.assertNotIn(COOKIE_NAME, response.cookies)
+
+
+class TestProfile(SetupBase):
+    """``PATCH @users`` and ``@userschema``, as Volto's profile form uses them."""
+
+    api = TestTFAService.api
+    token = TestTFAService.token
+
+    def patch(self, data, auth=None, userid=TEST_USER_ID):
+        return self.api("PATCH", f"@users/{userid}", data, auth=auth)
+
+    def test_profile_without_2fa_fields(self):
+        response = self.api("GET", "@userschema")
+        self.assertNotIn(
+            "two_factor_authentication_enabled", response.json()["properties"]
+        )
+        fields = response.json()["fieldsets"][0]["fields"]
+        self.assertNotIn("two_factor_authentication_enabled", fields)
+
+    def test_admin_sees_2fa_field(self):
+        response = self.api(
+            "GET", "@userschema", auth=(SITE_OWNER_NAME, SITE_OWNER_PASSWORD)
+        )
+        self.assertIn(
+            "two_factor_authentication_enabled", response.json()["properties"]
+        )
+
+    def test_save_profile(self):
+        auth = (TEST_USER_NAME, TEST_USER_PASSWORD)
+        response = self.patch({"fullname": "Jane"}, auth)
+        self.assertEqual(response.status_code, 204)
+        # An unchanged value, as a profile form sends it back.
+        response = self.patch(
+            {"fullname": "Jane Doe", "two_factor_authentication_enabled": False},
+            auth,
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(api.user.get(TEST_USER_ID).getProperty("fullname"), "Jane Doe")
+
+    def test_turn_on_without_code(self):
+        response = self.patch(
+            {"two_factor_authentication_enabled": True},
+            (TEST_USER_NAME, TEST_USER_PASSWORD),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.stored(), (False, ""))
+
+    def test_turn_off_without_code(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        auth = self.token(secret)
+        response = self.patch({"two_factor_authentication_enabled": False}, auth)
+        self.assertEqual(response.status_code, 400)
+        response = self.patch({"two_factor_authentication_secret": "OTHER"}, auth)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.stored(), (True, secret))
+
+    def test_replace_key_needs_reset(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        auth = self.token(secret)
+        other = pyotp.random_base32()
+        response = self.patch(
+            {
+                "two_factor_authentication_enabled": True,
+                "two_factor_authentication_secret": other,
+                "two_factor_authentication_otp": pyotp.TOTP(other).now(),
+            },
+            auth,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.stored(), (True, secret))
+
+    def test_admin_turns_off(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        generate_recovery_codes(TEST_USER_ID)
+        transaction.commit()
+        response = self.patch(
+            {"two_factor_authentication_enabled": False},
+            (SITE_OWNER_NAME, SITE_OWNER_PASSWORD),
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.stored(), (False, ""))
+        self.assertEqual(count_recovery_codes(TEST_USER_ID), 0)
+
+    def test_other_user_cannot_turn_off(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        generate_recovery_codes(TEST_USER_ID)
+        api.user.create(
+            email="x@example.org", username="other", password="other-pw-2026"
+        )
+        transaction.commit()
+        response = self.patch(
+            {"two_factor_authentication_enabled": False}, ("other", "other-pw-2026")
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.stored(), (True, secret))
+        self.assertEqual(count_recovery_codes(TEST_USER_ID), 10)

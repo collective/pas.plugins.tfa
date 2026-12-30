@@ -133,6 +133,11 @@ the `token`.
 
 The control panel settings are at `@controlpanels/tfa-settings`.
 
+`@userschema` lists the 2FA fields only for users who can manage users. On
+their own account, `PATCH @users` refuses changes to the 2FA fields (400):
+users turn 2FA on and off with `@tfa`. When an administrator turns 2FA off for
+a user, the key and the recovery codes are removed.
+
 ## Test the package in a Testenvironment
 
 ```

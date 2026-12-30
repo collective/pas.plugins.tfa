@@ -1,0 +1,1 @@
+Volto profile: `@userschema` lists the 2FA fields only for users who can manage users, and `PATCH @users` refuses changes to your own 2FA without a code: use `@tfa`. Saving the profile no longer fails with a `KeyError`. When an administrator turns 2FA off for a user, the key and the recovery codes are removed. @jladage

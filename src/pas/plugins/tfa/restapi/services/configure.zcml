@@ -23,6 +23,15 @@
 
   <plone:service
       method="GET"
+      factory=".userschema.UserSchemaGet"
+      for="Products.CMFCore.interfaces.ISiteRoot"
+      permission="zope2.View"
+      layer="pas.plugins.tfa.interfaces.IPasPluginsOtpLayer"
+      name="@userschema"
+      />
+
+  <plone:service
+      method="GET"
       factory=".tfa.TFAGet"
       for="plone.base.interfaces.IPloneSiteRoot"
       permission="cmf.SetOwnProperties"
