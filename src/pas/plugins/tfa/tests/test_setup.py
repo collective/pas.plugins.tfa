@@ -56,6 +56,14 @@ class TestSetup(unittest.TestCase):
 
         self.assertTrue("pas.plugins.tfa.upgrades" in not_installable)
 
+    def test_policy_optional_by_default(self):
+        from pas.plugins.tfa.interfaces import ITFASettings
+
+        self.assertEqual(
+            api.portal.get_registry_record("policy", interface=ITFASettings),
+            "optional",
+        )
+
 
 class TestUninstall(unittest.TestCase):
     layer = PAS_PLUGINS_OTP_INTEGRATION_TESTING
@@ -82,3 +90,15 @@ class TestUninstall(unittest.TestCase):
         from plone.browserlayer import utils
 
         self.assertNotIn(IPasPluginsOtpLayer, utils.registered_layers())
+
+    def test_settings_removed(self):
+        controlpanel = api.portal.get_tool("portal_controlpanel")
+        self.assertNotIn(
+            "pas.plugins.tfa", [a.getId() for a in controlpanel.listActions()]
+        )
+        self.assertNotIn("tfa-setup", self.portal.portal_actions.user.objectIds())
+        self.assertIsNone(
+            api.portal.get_registry_record(
+                "pas.plugins.tfa.interfaces.ITFASettings.policy", default=None
+            )
+        )

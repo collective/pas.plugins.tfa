@@ -109,6 +109,8 @@ class TokenForm(AutoExtensibleForm, form.Form):
         # self.context.plone_log(token)
 
         if valid_token:
+            if user is not None:
+                self.token_accepted(user)
             # We should login the user here
             # TODO: generalizzare / notificare evento di login
             self.context.acl_users.session._setupSession(
@@ -123,6 +125,9 @@ class TokenForm(AutoExtensibleForm, form.Form):
             # TODO: se c'è il rendering e non un redirect, lo status message viene perso
             msg = _("Invalid token or token expired.")
             IStatusMessage(self.request).addStatusMessage(msg, "error")
+
+    def token_accepted(self, user):
+        """Called after a valid code, before the user is logged in."""
 
     def updateFields(self, *args, **kwargs):
         """
@@ -156,6 +161,11 @@ class TokenForm(AutoExtensibleForm, form.Form):
 class TokenFormAdd(TokenForm):
 
     fields = field.Fields(ITokenFormAdd)
+
+    def token_accepted(self, user):
+        # The first valid code with the new secret completes the setup, also
+        # for a user who logs in for the first time with 2FA required.
+        user.setMemberProperties(mapping={"two_factor_authentication_enabled": True})
 
     def updateFields(self, *args, **kwargs):
         super().updateFields(*args, **kwargs)

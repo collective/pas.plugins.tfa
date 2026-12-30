@@ -16,8 +16,10 @@ from . import logger
 # from .helpers import extract_ip_address_from_request
 from .helpers import get_domain_name
 from .helpers import get_or_create_secret
+from .helpers import is_tfa_required
 from .helpers import sign_user_data
 from .helpers import validate_token
+from .interfaces import NEW_SECRET_KEY
 from .interfaces import OTP_CHALLENGE_KEY
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
@@ -122,10 +124,19 @@ class TFAPlugin(BasePlugin):
             )
         )
 
-        if two_factor_authentication_enabled:
+        # With 2FA required in the control panel, a user without 2FA goes
+        # through the same steps as a user who enabled 2FA but has no secret
+        # yet: password, then the QR code and a valid code.
+        setup_required = not two_factor_authentication_enabled and is_tfa_required()
+
+        if two_factor_authentication_enabled or setup_required:
             # if "otp" in credentials:
             if credentials.get("extractor") == self.getId():
                 if validate_token(credentials["otp"], user=user):
+                    if setup_required:
+                        user.setMemberProperties(
+                            mapping={"two_factor_authentication_enabled": True}
+                        )
                     return (login, login)
                 else:
                     # invalid token
@@ -187,6 +198,13 @@ class TFAPlugin(BasePlugin):
                 return
 
             credentials.clear()
+
+            annotations = IAnnotations(request)
+            if setup_required and not annotations.get(NEW_SECRET_KEY):
+                # A secret left from before 2FA was turned off or reset is not
+                # trusted: start with a new temporary one, once per request.
+                get_or_create_secret(user, overwrite=True, prefix="temp-")
+                annotations[NEW_SECRET_KEY] = True
             # for key in list(credentials.keys()):
             #     del credentials[key]
 
