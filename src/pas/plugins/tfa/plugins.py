@@ -34,6 +34,7 @@ from Products.PluggableAuthService.PluggableAuthService import (
 from Products.PluggableAuthService.PluggableAuthService import reraise
 from Products.PluggableAuthService.plugins.BasePlugin import BasePlugin
 from Products.PluggableAuthService.utils import classImplements
+from urllib.parse import quote
 from zope.annotation.interfaces import IAnnotations
 
 
@@ -246,7 +247,7 @@ class TFAPlugin(BasePlugin):
                     )
                 came_from = request.get("came_from", "")
                 if came_from:
-                    signed_url = f"{signed_url}&next_url={came_from}"
+                    signed_url = f"{signed_url}&next_url={quote(came_from)}"
 
                 # XXX: an error status message is needed if using the login popup,
                 # otherwise it is automatically closed

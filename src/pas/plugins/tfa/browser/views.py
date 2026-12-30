@@ -118,6 +118,9 @@ class TokenForm(AutoExtensibleForm, form.Form):
             IStatusMessage(self.request).addStatusMessage(msg, "info")
             context_url = self.context.absolute_url()
             redirect_url = self.request.get("next_url", context_url)
+            portal_url = api.portal.get_tool("portal_url")
+            if not portal_url.isURLInPortal(redirect_url):
+                redirect_url = context_url
             self.request.response.redirect(redirect_url)
         else:
             # TODO: se c'è il rendering e non un redirect, lo status message viene perso
