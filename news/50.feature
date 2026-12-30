@@ -1,0 +1,1 @@
+With 2FA required, users can reset 2FA instead of turning it off: "Reset 2FA" shows a QR code with a new key, and the current key keeps working until a valid code from the new one is entered. `POST @tfa/setup` does the same. @jladage

@@ -5,4 +5,7 @@
   <property name="two_factor_authentication_secret"
             type="string"
   />
+  <property name="two_factor_authentication_new_secret"
+            type="string"
+  />
 </object>

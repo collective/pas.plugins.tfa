@@ -1,4 +1,5 @@
 from pas.plugins.tfa import _
+from pas.plugins.tfa.account import can_reset
 from pas.plugins.tfa.account import can_turn_off
 from pas.plugins.tfa.account import confirm_setup
 from pas.plugins.tfa.account import pending_secret
@@ -18,10 +19,11 @@ from zope.component import getMultiAdapter
 
 
 class SetupView(BrowserView):
-    """Page where users set up 2FA, and turn it off again.
+    """Page where users set up 2FA, and turn it off again, or reset it when
+    2FA is required.
 
-    2FA is only switched on after a valid code with the new secret; until
-    then the secret is stored with the ``temp-`` prefix and not used to log in.
+    2FA is only switched on, or to a new secret, after a valid code with the
+    new secret; until then the new secret is not used to log in.
     """
 
     index = ViewPageTemplateFile("templates/setup.pt")
@@ -62,6 +64,10 @@ class SetupView(BrowserView):
         return can_turn_off(self.member)
 
     @property
+    def can_reset(self):
+        return can_reset(self.member)
+
+    @property
     def recovery_codes_left(self):
         return count_recovery_codes(self.member.getId())
 
@@ -80,11 +86,20 @@ class SetupView(BrowserView):
         self.secret = start_setup(self.member)
 
     def verify(self, code):
+        reset = self.active
         if not confirm_setup(self.member, code):
             self.secret = pending_secret(self.member)
             self.message(_("The code is not valid. Enter the current code."), "error")
             return False
-        self.message(_("Two-factor authentication is on."))
+        if reset:
+            self.message(
+                _(
+                    "Two-factor authentication is reset. Log in with the codes "
+                    "from your new authenticator app."
+                )
+            )
+        else:
+            self.message(_("Two-factor authentication is on."))
         return True
 
     def disable(self, code):

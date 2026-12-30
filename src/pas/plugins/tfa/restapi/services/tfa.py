@@ -67,7 +67,11 @@ class TFAPost(Service):
     def setup(self):
         secret = start_setup(self.user)
         if secret is None:
-            return self.error(400, "Bad Request", "Two-factor authentication is on.")
+            return self.error(
+                400,
+                "Bad Request",
+                "Two-factor authentication is on. Turn it off first.",
+            )
         domain = get_domain_name(self.request)
         return {
             "qr_code": f"otpauth://totp/{self.user.getId()}@{domain}?secret={secret}",

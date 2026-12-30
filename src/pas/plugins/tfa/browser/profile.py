@@ -1,3 +1,4 @@
+from pas.plugins.tfa.account import NEW_SECRET
 from pas.plugins.tfa.recovery import remove_recovery_codes
 from plone import api
 from plone.app.users.browser.userdatapanel import UserDataPanel
@@ -27,6 +28,9 @@ def reset_secret_when_disabled(event):
         return
     if event.data.get("two_factor_authentication_enabled", True) is False:
         form.member.setMemberProperties(
-            mapping={"two_factor_authentication_secret": ""}
+            mapping={
+                "two_factor_authentication_secret": "",
+                NEW_SECRET: "",
+            }
         )
         remove_recovery_codes(form.member.getId())

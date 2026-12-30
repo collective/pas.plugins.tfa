@@ -92,6 +92,29 @@ class TestTFAService(SetupBase):
         response = self.api("POST", "@tfa/disable", {"code": code}, auth=auth)
         self.assertEqual(response.status_code, 403)
 
+    def test_required_reset(self):
+        old = pyotp.random_base32()
+        self.set_tfa(True, old)
+        self.set_policy("required")
+        auth = self.token(old)
+        new = self.api("POST", "@tfa/setup", auth=auth).json()["secret"]
+        self.assertNotEqual(new, old)
+        self.assertEqual(self.stored(), (True, old))
+
+        code = pyotp.TOTP(new).now()
+        response = self.api("POST", "@tfa/verify", {"code": code}, auth=auth)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["recovery_codes"]), 10)
+        self.assertEqual(self.stored(), (True, new))
+
+    def test_optional_no_reset(self):
+        secret = pyotp.random_base32()
+        self.set_tfa(True, secret)
+        auth = self.token(secret)
+        response = self.api("POST", "@tfa/setup", auth=auth)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.stored(), (True, secret))
+
     def test_new_recovery_codes(self):
         self.assertEqual(self.api("POST", "@tfa/recovery-codes").status_code, 400)
         secret = pyotp.random_base32()

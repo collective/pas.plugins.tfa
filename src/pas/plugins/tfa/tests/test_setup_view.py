@@ -1,3 +1,4 @@
+from pas.plugins.tfa.account import NEW_SECRET
 from pas.plugins.tfa.interfaces import ITFASettings
 from pas.plugins.tfa.tests.base import FunctionalBase
 from plone import api
@@ -122,6 +123,43 @@ class TestSetupView(SetupBase):
         browser.open(f"{self.portal_url}/@@tfa-setup")
         self.assertIn("required on this site", browser.contents)
         self.assertNotIn("form.buttons.disable", browser.contents)
+
+    def test_required_reset(self):
+        browser = self._anon_browser()
+        self.login(browser)
+        old = pyotp.random_base32()
+        self.set_tfa(True, old)
+        self.set_policy("required")
+
+        browser.open(f"{self.portal_url}/@@tfa-setup")
+        browser.getControl("Reset 2FA").click()
+        self.assertIn("data:image/png;base64,", browser.contents)
+        new = self._getMember(TEST_USER_NAME).getProperty(NEW_SECRET)
+        self.assertNotEqual(new, old)
+        self.assertIn(new, browser.contents)
+        # The old key keeps working until the new one is confirmed.
+        self.assertEqual(self.stored(), (True, old))
+
+        browser.getControl(name="code").value = pyotp.TOTP(old).now()
+        browser.getControl(name="form.buttons.verify").click()
+        self.assertIn("The code is not valid.", browser.contents)
+        self.assertIn(new, browser.contents)
+        self.assertEqual(self.stored(), (True, old))
+
+        browser.getControl(name="code").value = pyotp.TOTP(new).now()
+        browser.getControl(name="form.buttons.verify").click()
+        self.assertIn("Two-factor authentication is reset.", browser.contents)
+        self.assertIn("form.buttons.continue", browser.contents)
+        self.assertEqual(self.stored(), (True, new))
+        self.assertEqual(self._getMember(TEST_USER_NAME).getProperty(NEW_SECRET), "")
+
+    def test_optional_no_reset(self):
+        browser = self._anon_browser()
+        self.login(browser)
+        self.set_tfa(True, pyotp.random_base32())
+        browser.open(f"{self.portal_url}/@@tfa-setup")
+        self.assertNotIn("Reset 2FA", browser.contents)
+        self.assertIn("Turn off 2FA", browser.contents)
 
     def test_anonymous(self):
         from zExceptions import Unauthorized
