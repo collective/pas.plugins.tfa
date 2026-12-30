@@ -1,0 +1,1 @@
+Sign the login step data with HMAC-SHA256 and compare signatures in constant time. Signed links from before this change are no longer valid. @jladage
