@@ -2,7 +2,6 @@
 
 from zope.publisher.interfaces.browser import IDefaultBrowserLayer
 
-
 OTP_CHALLENGE_KEY = "pas.plugins.tfa.otp_challenge"
 
 
