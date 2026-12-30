@@ -48,3 +48,16 @@ class ITFASettings(Interface):
         default=False,
         required=False,
     )
+
+    warn_without_tfa = schema.Bool(
+        title=_(
+            "Warn users to enable 2FA to improve security after login, if not enabled"
+        ),
+        description=_(
+            "After login, users without two-factor authentication see a warning "
+            "with a link to set it up. Only when two-factor authentication is "
+            "optional."
+        ),
+        default=False,
+        required=False,
+    )

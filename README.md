@@ -84,10 +84,30 @@ password. The device gets a signed cookie (HttpOnly, and Secure when the site
 is served over HTTPS); it stops working when 2FA is turned off, reset or set
 up again, or when the setting is turned off.
 
+With "Warn users to enable 2FA to improve security after login, if not
+enabled" (off by default) and 2FA *Optional*, a user without 2FA sees a warning
+below "Welcome! You are now logged in.": "Two-factor authentication is not
+enabled yet. Set up 2FA now", with a link to the setup page. It is shown once
+per login.
+
 To reset 2FA for a user, go to the Users control panel, select the user and
 uncheck 'Two Factor Authentication'. This also removes the user's secret and
 recovery codes, so the old authenticator app and codes no longer work. With 2FA *Required*, the user sets
 it up again at the next login.
+
+## User adoption strategy
+
+Making 2FA *Required* on the day the add-on is installed locks every user out
+until they have an authenticator app at hand. Moving to *Required* in steps
+works best:
+
+1. Install the add-on with 2FA *Optional* and the warning after login off.
+   Early adopters find "Two-factor authentication" in the personal menu, set it
+   up and tell others about it.
+2. After 2 weeks, turn on "Warn users to enable 2FA to improve security after
+   login, if not enabled". Every user without 2FA is reminded at each login.
+3. After 2 months, set 2FA to *Required*. Users who still haven't set it up do
+   so at their next login.
 
 ## REST API
 
