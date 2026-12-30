@@ -136,7 +136,9 @@ class TestFunctionalForms(FunctionalBase):
         browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
         browser.getControl(name="buttons.login").click()
 
-        self.assertIn("TOKEN_REQUIRED", browser.contents)
+        self.assertIn(
+            "Enter the code from your authenticator app to log in.", browser.contents
+        )
 
         totp = pyotp.TOTP(secret)
         token = totp.now()

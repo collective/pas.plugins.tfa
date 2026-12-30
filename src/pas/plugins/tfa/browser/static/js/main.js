@@ -16,6 +16,11 @@ window.tfalogin = (modal, response, state, xhr, form) => {
   }
 
   if (form && form[0].action.indexOf("/login") >= 0) {
+    if (String(response).indexOf('name="form.widgets.token"') >= 0) {
+      // The password was right and the code is needed next:
+      // keep the modal open and show the code step in it.
+      return;
+    }
     modal.options.displayInModal = false;
     modal.hide()
     window.parent.location.reload();

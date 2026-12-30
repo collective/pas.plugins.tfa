@@ -11,6 +11,7 @@ If user has not enabled the two-step verification for his account
 that Plone continues logging in the user normal way.
 """
 
+from . import _
 from . import logger
 
 # from .helpers import extract_ip_address_from_request
@@ -254,6 +255,7 @@ class TFAPlugin(BasePlugin):
                     "temp-"
                 ):
                     signed_url = sign_user_data(request=request, user=user, url="@@tfa")
+                    message = _("Enter the code from your authenticator app to log in.")
                 else:
                     # TODO: instead of creating a temporary secret, send the signed secret in the response
                     # and verify it later (?)
@@ -261,13 +263,12 @@ class TFAPlugin(BasePlugin):
                     signed_url = sign_user_data(
                         request=request, user=user, url="@@tfa-add"
                     )
+                    message = _("Set up two-factor authentication to log in.")
                 came_from = request.get("came_from", "")
                 if came_from:
                     signed_url = f"{signed_url}&next_url={came_from}"
 
-                # XXX: an error status message is needed if using the login popup,
-                # otherwise it is automatically closed
-                api.portal.show_message("TOKEN_REQUIRED", request, type="error")
+                api.portal.show_message(message, request, type="info")
                 response.redirect(signed_url, lock=1)
                 return None
         return None
