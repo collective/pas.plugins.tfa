@@ -1,0 +1,1 @@
+Log in with a passkey: Touch ID, Windows Hello or a security key instead of password and code. `@passkeys` adds passkeys after the current password, lists and removes them; `@passkey-login` logs in without login name and passes 2FA. Only public keys are stored, and each challenge works once. @jladage

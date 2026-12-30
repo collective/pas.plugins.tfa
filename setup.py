@@ -68,6 +68,7 @@ setup(
         "Zope",
         "z3c.form",
         "qrcode",
+        "webauthn>=2.4",
     ],
     extras_require={
         "test": [

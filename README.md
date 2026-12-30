@@ -133,6 +133,30 @@ the `token`.
 
 The control panel settings are at `@controlpanels/tfa-settings`.
 
+### Passkeys
+
+A passkey replaces both password and code: the device checks the user
+(fingerprint, face or PIN), and the passkey only works on this site's domain.
+So logging in with a passkey also passes 2FA, required or not. Only the public
+keys are stored, on the PAS plugin. Passkeys are bound to the host name of the
+site URL; with Volto, reach the API through `++api++` on the frontend host, so
+that the site URL is the frontend URL.
+
+| Request | Body | Response |
+| --- | --- | --- |
+| `GET @passkeys` | | `items`: `id`, `name`, `created`, `last_used` (Unix times) |
+| `POST @passkeys/options` | `password` | `options` for `navigator.credentials.create()` (JSON, base64url) and a signed `challenge`; 401 for a wrong password |
+| `POST @passkeys` | `credential` (the browser's response as JSON), `challenge`, `name` | the new passkey (201); 400 when not valid |
+| `DELETE @passkeys/<id>` | | 204 |
+| `POST @passkey-login/options` | | `options` for `navigator.credentials.get()` and a signed `challenge`, for anonymous users |
+| `POST @passkey-login` | `credential`, `challenge` | `token`, as from `@login`; 401 when not valid |
+
+A challenge works once, for 5 minutes. The options ask for a passkey that
+checks the user and is stored on the device (`residentKey` and
+`userVerification` required), so the login needs no login name. With the
+`client-device` hint, Chrome goes straight to Touch ID or Windows Hello instead
+of asking for a security key first.
+
 The authenticator key is never in `@users` or `@userschema`. `@userschema`
 lists the 2FA checkbox only for users who can manage users. On their own
 account, `PATCH @users` refuses changes to the 2FA fields (400): users turn 2FA
