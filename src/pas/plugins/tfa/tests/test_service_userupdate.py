@@ -38,6 +38,7 @@ class ServiceEndpointUserUpdateFunctionalTest(FunctionalBase):
         # extract the secret
         data = json.loads(response.text)
         secret = self._extract_secret(data.get("qr_code"))
+        signature = data.get("signature")
 
         # get the current otp token
         otp = pyotp.TOTP(secret).now()
@@ -46,7 +47,7 @@ class ServiceEndpointUserUpdateFunctionalTest(FunctionalBase):
         response = requests.post(
             f"{self.portal.absolute_url()}/@login",
             headers={"Accept": "application/json"},
-            json={"login": self.userid, "otp": otp},
+            json={"login": self.userid, "otp": otp, "signature": signature},
         )
         transaction.commit()
 
@@ -103,6 +104,7 @@ class ServiceEndpointUserUpdateFunctionalTest(FunctionalBase):
         # extract the secret
         data = json.loads(response.text)
         secret = self._extract_secret(data.get("qr_code"))
+        signature = data.get("signature")
 
         # get the current otp token
         otp = pyotp.TOTP(secret).now()
@@ -111,7 +113,7 @@ class ServiceEndpointUserUpdateFunctionalTest(FunctionalBase):
         response = requests.post(
             f"{self.portal.absolute_url()}/@login",
             headers={"Accept": "application/json"},
-            json={"login": self.userid, "otp": otp},
+            json={"login": self.userid, "otp": otp, "signature": signature},
         )
         transaction.commit()
 
