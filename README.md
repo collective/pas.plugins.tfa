@@ -76,6 +76,13 @@ whether 2FA is:
   QR code and can't continue until a valid code is entered. Users can't turn
   2FA off.
 
+The control panel also has "Allow users to remember a device for 30 days"
+(off by default). When it is on, the code step shows a checkbox "Remember this
+device for 30 days". On a remembered device, logging in needs only the
+password. The device gets a signed cookie (HttpOnly, and Secure when the site
+is served over HTTPS); it stops working when 2FA is turned off, reset or set
+up again, or when the setting is turned off.
+
 To reset 2FA for a user, go to the Users control panel, select the user and
 uncheck 'Two Factor Authentication'. This also removes the user's secret and
 recovery codes, so the old authenticator app and codes no longer work. With 2FA *Required*, the user sets

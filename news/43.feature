@@ -1,0 +1,1 @@
+Add a control panel setting "Allow users to remember a device for 30 days". When it is on, the code step shows a checkbox "Remember this device for 30 days"; on a remembered device, logging in needs only the password. @jladage

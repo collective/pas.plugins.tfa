@@ -10,6 +10,8 @@ from pas.plugins.tfa.helpers import validate_user_data
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
 from pas.plugins.tfa.recovery import use_recovery_code
+from pas.plugins.tfa.remember import is_remember_enabled
+from pas.plugins.tfa.remember import remember_device
 from plone import api
 from plone.autoform.form import AutoExtensibleForm
 from plone.supermodel import model
@@ -22,6 +24,7 @@ from z3c.form import field
 from z3c.form import form
 from zope.component import getMultiAdapter
 from zope.i18n import translate
+from zope.schema import Bool
 from zope.schema import TextLine
 
 import html
@@ -36,6 +39,11 @@ class ITokenForm(model.Schema):
         title=_("Enter code"),
         description=_("Enter the verification code."),
         required=True,
+    )
+
+    remember = Bool(
+        title=_("Remember this device for 30 days"),
+        required=False,
     )
 
 
@@ -121,6 +129,8 @@ class TokenForm(AutoExtensibleForm, form.Form):
         if valid_token:
             if user is not None:
                 self.token_accepted(user)
+                if data.get("remember") and is_remember_enabled():
+                    remember_device(self.request, user)
             # We should login the user here
             # TODO: generalizzare / notificare evento di login
             self.context.acl_users.session._setupSession(
@@ -189,7 +199,10 @@ class TokenForm(AutoExtensibleForm, form.Form):
         if token_field:
             token_field.field.description = self.token_description
 
-        return super().updateFields(*args, **kwargs)
+        result = super().updateFields(*args, **kwargs)
+        if "remember" in self.fields and not is_remember_enabled():
+            self.fields = self.fields.omit("remember")
+        return result
 
 
 class TokenFormAdd(TokenForm):

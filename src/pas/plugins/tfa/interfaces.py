@@ -37,3 +37,13 @@ class ITFASettings(Interface):
         default=POLICY_OPTIONAL,
         required=True,
     )
+
+    remember_device = schema.Bool(
+        title=_("Allow users to remember a device for 30 days"),
+        description=_(
+            'Shows a checkbox "Remember this device for 30 days" at the code '
+            "step. On a remembered device, logging in needs only the password."
+        ),
+        default=False,
+        required=False,
+    )
