@@ -4,7 +4,6 @@ from plone.base.interfaces import INonInstallable
 from Products.CMFCore.utils import getToolByName
 from zope.interface import implementer
 
-
 PLUGIN_ID = "two-factor-authentication"
 
 

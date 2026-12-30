@@ -1,0 +1,1 @@
+Use native namespace packages instead of pkg_resources-style namespaces, so the package works next to other native-namespace packages and with setuptools releases without pkg_resources. @jladage

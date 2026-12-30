@@ -36,7 +36,6 @@ from Products.PluggableAuthService.plugins.BasePlugin import BasePlugin
 from Products.PluggableAuthService.utils import classImplements
 from zope.annotation.interfaces import IAnnotations
 
-
 manage_addTwoFactorAutenticationPluginForm = PageTemplateFile(
     "www/add_tfa_form", globals(), __name__="manage_addTwoFactorAutenticationPluginForm"
 )
