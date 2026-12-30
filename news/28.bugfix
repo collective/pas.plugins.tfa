@@ -1,0 +1,1 @@
+After the code step, only redirect to URLs inside the site, and keep the query string of came_from. @jladage

@@ -64,13 +64,21 @@ class TestTFAService(SetupBase):
 
     def token(self, secret):
         """A JWT token after the code step, as Volto has it."""
+        signature = self.password_step()["signature"]
         response = requests.post(
             f"{self.portal_url}/@login",
             headers={"Accept": "application/json"},
-            json={"login": TEST_USER_NAME, "otp": pyotp.TOTP(secret).now()},
+            json={
+                "login": TEST_USER_NAME,
+                "otp": pyotp.TOTP(secret).now(),
+                "signature": signature,
+            },
         )
         transaction.commit()
-        return BearerAuth(response.json()["token"])
+        token = response.json()["token"]
+        # The test goes on with a code of the same time step.
+        self.forget_used_codes()
+        return BearerAuth(token)
 
     def test_turn_off(self):
         secret = pyotp.random_base32()
@@ -151,6 +159,9 @@ class TestTFAService(SetupBase):
 class TestLoginService(SetupBase):
 
     def login(self, **data):
+        if "otp" in data and "signature" not in data:
+            # The code step needs the signature of a password step.
+            data["signature"] = self.password_step()["signature"]
         response = requests.post(
             f"{self.portal_url}/@login",
             headers={"Accept": "application/json"},
@@ -163,7 +174,9 @@ class TestLoginService(SetupBase):
         self.set_policy("required")
         data = self.login(password=TEST_USER_PASSWORD).json()
         secret = self._extract_secret(data["qr_code"])
-        data = self.login(otp=pyotp.TOTP(secret).now()).json()
+        data = self.login(
+            otp=pyotp.TOTP(secret).now(), signature=data["signature"]
+        ).json()
         self.assertIn("token", data)
         self.assertEqual(len(data["recovery_codes"]), 10)
         self.assertEqual(count_recovery_codes(TEST_USER_ID), 10)

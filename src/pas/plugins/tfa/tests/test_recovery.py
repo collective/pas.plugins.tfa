@@ -122,6 +122,7 @@ class TestRecoveryCodesPages(SetupBase):
     def test_turn_off_removes_codes(self):
         browser = self._anon_browser()
         secret, codes = self.set_up_2fa(browser)
+        self.forget_used_codes()
         browser.open(f"{self.portal_url}/@@tfa-setup")
         browser.getControl(name="code").value = pyotp.TOTP(secret).now()
         browser.getControl(name="form.buttons.disable").click()
@@ -162,10 +163,11 @@ class TestRecoveryCodesPages(SetupBase):
 
         codes = generate_recovery_codes(TEST_USER_ID)
         self.set_tfa(True, pyotp.random_base32())
+        signature = self.password_step()["signature"]
         response = requests.post(
             f"{self.portal_url}/@login",
             headers={"Accept": "application/json"},
-            json={"login": TEST_USER_NAME, "otp": codes[0]},
+            json={"login": TEST_USER_NAME, "otp": codes[0], "signature": signature},
         )
         transaction.commit()
         self.assertIn("token", response.json())

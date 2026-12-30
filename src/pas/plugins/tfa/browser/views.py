@@ -23,8 +23,11 @@ from z3c.form import button
 from z3c.form import field
 from z3c.form import form
 from zope.component import getMultiAdapter
+from zope.i18n import translate
 from zope.schema import Bool
 from zope.schema import TextLine
+
+import html
 
 
 class ITokenForm(model.Schema):
@@ -115,7 +118,7 @@ class TokenForm(AutoExtensibleForm, form.Form):
                 )
                 return
 
-        logger.debug("validate token %s %s", user, token)
+        logger.debug("validate token for %s", user)
         valid_token = validate_token(token, user=user)
         # self.context.plone_log(valid_token)
         # self.context.plone_log(token)
@@ -144,6 +147,9 @@ class TokenForm(AutoExtensibleForm, form.Form):
                 IStatusMessage(self.request).addStatusMessage(msg, "warning")
             context_url = self.context.absolute_url()
             redirect_url = self.request.get("next_url", context_url)
+            portal_url = api.portal.get_tool("portal_url")
+            if not portal_url.isURLInPortal(redirect_url):
+                redirect_url = context_url
             if user is not None and self.show_recovery_codes(user, redirect_url):
                 return
             self.request.response.redirect(redirect_url)
@@ -237,13 +243,16 @@ class TokenFormAddView(FormWrapper):
 
     @property
     def barcode(self):
-
+        # Only show the secret to someone who just passed the password step:
+        # the login redirect signs the URL for that user.
         login = self.request.get("login", "")
-
-        if login:
-            user = api.user.get(username=login)
-        else:
-            user = api.user.get_current()
+        user = api.user.get(username=login) if login else None
+        if user is None or not validate_user_data(self.request, user).result:
+            msg = translate(
+                _("This link is invalid or has expired. Please log in again."),
+                context=self.request,
+            )
+            return f'<p class="alert alert-danger">{html.escape(msg)}</p>'
 
         secret = get_or_create_secret(user, prefix="temp-")
 

@@ -18,6 +18,8 @@ class Login(BaseLogin):
                 "login": otp_challenge.get("login"),
                 # "form": self.request.form,
                 "qr_code": otp_challenge.get("qr_code"),
+                # Send this back with the code, to prove the password step.
+                "signature": otp_challenge.get("signature"),
             }
         if "otp" in data and not api.user.is_anonymous():
             # user is authenticated with pas, generate a new auth_token

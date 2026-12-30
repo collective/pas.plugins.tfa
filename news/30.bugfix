@@ -1,0 +1,1 @@
+Keep a new secret temporary until the user enters a valid code. Before, a user who closed the QR code page without entering a code was locked out. @jladage
