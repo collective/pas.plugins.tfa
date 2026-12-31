@@ -31,6 +31,7 @@ from .recovery import use_recovery_code
 from .remember import is_remember_enabled
 from .remember import is_remembered_device
 from .remember import remember_device
+from .storage import create_trees
 from .throttle import is_locked
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
@@ -81,6 +82,7 @@ class TFAPlugin(BasePlugin):
     def __init__(self, id, title=None):
         self._setId(id)
         self.title = title
+        create_trees(self)
 
     # def is_whitelisted_client(self):
     #     # TODO: spostare nei registry o nelle properties del plugin

@@ -68,6 +68,71 @@ class TestSetup(unittest.TestCase):
         action = self.portal.portal_actions.personal_tools.tfa
         self.assertEqual(action.url_expr, "string:/two-factor-authentication")
 
+    def test_plugin_has_storage(self):
+        from pas.plugins.tfa.constants import PLUGIN_ID
+        from pas.plugins.tfa.storage import TREES
+
+        plugin = self.portal.acl_users[PLUGIN_ID]
+        for name in TREES:
+            self.assertIn(name, plugin.__dict__)
+
+
+class TestUpgrade(unittest.TestCase):
+    """A site installed at profile 1000, before the settings and storage."""
+
+    layer = PAS_PLUGINS_OTP_INTEGRATION_TESTING
+    profile = "pas.plugins.tfa:default"
+
+    def setUp(self):
+        from BTrees.OOBTree import OOBTree
+        from pas.plugins.tfa.constants import PLUGIN_ID
+        from pas.plugins.tfa.storage import TREES
+        from plone.registry.interfaces import IRegistry
+        from zope.component import getUtility
+
+        self.portal = self.layer["portal"]
+        self.plugin = self.portal.acl_users[PLUGIN_ID]
+        for name in TREES:
+            delattr(self.plugin, name)
+        self.plugin._passkey_challenges = OOBTree({"used-challenge": 2000000000})
+        registry = getUtility(IRegistry)
+        for name in list(registry.records.keys()):
+            if name.startswith("pas.plugins.tfa.interfaces.ITFASettings."):
+                del registry.records[name]
+        self.portal.portal_actions.user.manage_delObjects(["tfa-setup"])
+        self.portal.portal_controlpanel.unregisterConfiglet("pas.plugins.tfa")
+        self.setup = self.portal.portal_setup
+        self.setup.setLastVersionForProfile(self.profile, "1000")
+        self.setup.upgradeProfile(self.profile)
+
+    def test_version(self):
+        self.assertEqual(self.setup.getLastVersionForProfile(self.profile), ("1001",))
+
+    def test_settings(self):
+        from pas.plugins.tfa.interfaces import ITFASettings
+
+        self.assertEqual(
+            api.portal.get_registry_record("policy", interface=ITFASettings),
+            "optional",
+        )
+        self.assertIn("tfa-setup", self.portal.portal_actions.user.objectIds())
+        self.assertIn(
+            "pas.plugins.tfa",
+            [a.getId() for a in self.portal.portal_controlpanel.listActions()],
+        )
+
+    def test_storage(self):
+        from pas.plugins.tfa.storage import TREES
+        from pas.plugins.tfa.storage import USED_CHALLENGES
+
+        for name in TREES:
+            self.assertIn(name, self.plugin.__dict__)
+        self.assertNotIn("_passkey_challenges", self.plugin.__dict__)
+        self.assertEqual(
+            list(getattr(self.plugin, USED_CHALLENGES).keys()),
+            [(2000000000, "used-challenge")],
+        )
+
 
 class TestUninstall(unittest.TestCase):
     layer = PAS_PLUGINS_OTP_INTEGRATION_TESTING
@@ -78,6 +143,14 @@ class TestUninstall(unittest.TestCase):
             self.installer = get_installer(self.portal, self.layer["request"])
         else:
             self.installer = api.portal.get_tool("portal_quickinstaller")
+        api.user.get(userid=TEST_USER_ID).setMemberProperties(
+            mapping={
+                "two_factor_authentication_enabled": True,
+                "two_factor_authentication_secret": "JBSWY3DPEHPK3PXP",
+                "two_factor_authentication_new_secret": "KRSXG5CTMVRXEZLU",
+                "email": "test@example.com",
+            }
+        )
         roles_before = api.user.get_roles(TEST_USER_ID)
         setRoles(self.portal, TEST_USER_ID, ["Manager"])
         self.installer.uninstall_product("pas.plugins.tfa")
@@ -107,3 +180,12 @@ class TestUninstall(unittest.TestCase):
                 "pas.plugins.tfa.interfaces.ITFASettings.policy", default=None
             )
         )
+
+    def test_member_properties_removed(self):
+        # After a reinstall, the user doesn't have 2FA on without the
+        # recovery codes and passkeys that went with the plugin.
+        user = api.user.get(userid=TEST_USER_ID)
+        self.assertFalse(user.getProperty("two_factor_authentication_enabled"))
+        self.assertEqual(user.getProperty("two_factor_authentication_secret"), "")
+        self.assertEqual(user.getProperty("two_factor_authentication_new_secret"), "")
+        self.assertEqual(user.getProperty("email"), "test@example.com")
