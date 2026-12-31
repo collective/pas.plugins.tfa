@@ -1,4 +1,4 @@
-from pas.plugins.tfa.account import forget_user
+from pas.plugins.tfa.account import remove_tfa
 from pas.plugins.tfa.constants import NEW_SECRET
 from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import validate_token
@@ -29,11 +29,11 @@ class UsersPatch(UsersPatchBase):
                 if error:
                     return error
             elif self.can_manage_users and data.get(ENABLED) is False:
-                # An administrator turned 2FA off for a user: drop the key, the
-                # recovery codes and the passkeys too, as in Classic UI.
-                data[SECRET] = ""
-                data[NEW_SECRET] = ""
-                forget_user(user.getId())
+                # An administrator turned 2FA off for a user: remove the key,
+                # the recovery codes and the passkeys too, as in Classic UI.
+                remove_tfa(user)
+                for key in SECRETS:
+                    data.pop(key, None)
         # UsersPatch from plone.restapi reads the body.
         self.request.set("BODY", json.dumps(data))
         return super().reply()

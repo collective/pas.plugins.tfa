@@ -93,6 +93,19 @@ def turn_off(user, code):
     stored = user.getProperty("two_factor_authentication_secret")
     if not validate_token(clean_code(code), user=user, user_secret=stored):
         return False
+    # The user's passkeys stay: they are managed on their own.
+    remove_tfa(user, passkeys=False)
+    return True
+
+
+def remove_tfa(user, passkeys=True):
+    """Turn 2FA off for the user, and remove the secrets and everything
+    else kept for it (see ``forget_user``). Without ``passkeys``, the
+    passkeys stay.
+
+    An administrator who turns 2FA off for a user removes the passkeys too,
+    so they don't work when 2FA is turned on again (a lost or stolen phone).
+    """
     user.setMemberProperties(
         mapping={
             "two_factor_authentication_secret": "",
@@ -100,8 +113,7 @@ def turn_off(user, code):
             NEW_SECRET: "",
         }
     )
-    remove_recovery_codes(user.getId())
-    return True
+    forget_user(user.getId(), passkeys=passkeys)
 
 
 def new_recovery_codes(user, code):
@@ -115,13 +127,14 @@ def new_recovery_codes(user, code):
     return generate_recovery_codes(user.getId())
 
 
-def forget_user(user_id):
+def forget_user(user_id, passkeys=True):
     """Remove everything kept for the user outside the member properties:
-    recovery codes, passkeys, the last used code and the wrong-code count.
-    For a deleted user (a new user with the same id must not get them) and
-    when an administrator turns 2FA off for a user."""
+    recovery codes, passkeys (unless ``passkeys`` is false), the last used
+    code and the wrong-code count. For a deleted user, a new user with the
+    same id must not get them."""
     remove_recovery_codes(user_id)
-    remove_passkeys(user_id)
+    if passkeys:
+        remove_passkeys(user_id)
     forget_used_code(user_id)
     reset_failures(user_id)
 
