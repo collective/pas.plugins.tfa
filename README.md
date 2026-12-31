@@ -1,8 +1,6 @@
-<img align="right" width="112" src="https://raw.githubusercontent.com/collective/pas.plugins.tfa/main/docs/images/shield.svg" alt="">
-
 # pas.plugins.tfa
 
-[![PyPI](https://img.shields.io/pypi/v/pas.plugins.tfa)](https://pypi.org/project/pas.plugins.tfa/) [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](https://github.com/collective/pas.plugins.tfa/blob/main/setup.py) [![Plone](https://img.shields.io/badge/Plone-6.0%20%7C%206.1%20%7C%206.2-0083BE)](https://plone.org) [![Classic UI and Volto](https://img.shields.io/badge/Classic%20UI-Volto-0083BE)](https://github.com/collective/volto-mfa) [![Tests](https://github.com/collective/pas.plugins.tfa/actions/workflows/test-matrix.yml/badge.svg)](https://github.com/collective/pas.plugins.tfa/actions/workflows/test-matrix.yml) [![codecov](https://codecov.io/gh/collective/pas.plugins.tfa/graph/badge.svg?token=zlHC8DqCsG)](https://codecov.io/gh/collective/pas.plugins.tfa) [![License](https://img.shields.io/badge/license-GPLv2-green)](https://github.com/collective/pas.plugins.tfa/blob/main/LICENSE.md)
+<img align="right" width="112" src="https://raw.githubusercontent.com/collective/pas.plugins.tfa/main/docs/images/shield.svg" alt=""> [![PyPI](https://img.shields.io/pypi/v/pas.plugins.tfa)](https://pypi.org/project/pas.plugins.tfa/) [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)](https://github.com/collective/pas.plugins.tfa/blob/main/setup.py) [![Plone](https://img.shields.io/badge/Plone-6.0%20%7C%206.1%20%7C%206.2-0083BE)](https://plone.org) [![Classic UI and Volto](https://img.shields.io/badge/Classic%20UI-Volto-0083BE)](https://github.com/collective/volto-mfa) [![Tests](https://github.com/collective/pas.plugins.tfa/actions/workflows/test-matrix.yml/badge.svg)](https://github.com/collective/pas.plugins.tfa/actions/workflows/test-matrix.yml) [![codecov](https://codecov.io/gh/collective/pas.plugins.tfa/graph/badge.svg?token=zlHC8DqCsG)](https://codecov.io/gh/collective/pas.plugins.tfa) [![License](https://img.shields.io/badge/license-GPLv2-green)](https://github.com/collective/pas.plugins.tfa/blob/main/LICENSE.md)
 
 **Two-factor authentication for Plone 6, in Classic UI and Volto.**
 
@@ -258,18 +256,21 @@ authentication", linking to `/two-factor-authentication`, the page of
 
 ## Development
 
-The checks run with [tox](https://tox.wiki), for example `uvx tox -e test`:
+The checks run with [tox](https://tox.wiki), in the same environments as CI.
+The make targets start them with uv:
 
 | Command | What it does |
 | --- | --- |
-| `tox -e test` | Run the tests |
-| `tox -e coverage` | Run the tests with a coverage report |
-| `tox -e format` | Format the code |
-| `tox -e lint` | Lint the code |
-| `tox -e dependencies` | Check the dependencies |
-| `tox -e circular` | Check for circular dependencies |
-| `tox -e release-check` | Check that the package can be released |
-| `tox` | All of the above |
+| `make test` | Run the tests on Plone 6.2 and Python 3.13 |
+| `make test ARGS="-t test_totp"` | Run the tests of one module |
+| `make coverage` | Run the tests with a coverage report in `htmlcov/` |
+| `make format` | Format the code |
+| `make lint` | Lint the code |
+| `make ci` | Run all CI checks: lint, dependencies, circular dependencies, release check, and the tests on Plone 6.0, 6.1 and 6.2 |
+| `make` | List all targets |
+
+For another Python version, add `PYTHON=3.12`. Other tox environments run
+with `uvx --with tox-uv tox -e <name>`; `uvx tox list` lists them.
 
 To try the add-on in a Plone 6.0 instance:
 

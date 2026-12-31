@@ -1,0 +1,1 @@
+Add `make test`, `make coverage`, `make format`, `make lint` and `make ci`, which run the tox environments of CI. @jladage
