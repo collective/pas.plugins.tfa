@@ -6,6 +6,23 @@ from plone.app.testing import PLONE_FIXTURE
 from plone.app.testing import PloneSandboxLayer
 from plone.testing.zope import WSGI_SERVER_FIXTURE
 
+import pyotp
+import time
+
+# Seconds of its 30 second time step that must be left when a test makes a
+# code: a code made at the very end is refused when the request reaches the
+# server in the next time step.
+CODE_MARGIN = 3
+
+
+def _now_with_time_left(totp, *args, **kwargs):
+    while totp.interval - time.time() % totp.interval < CODE_MARGIN:
+        time.sleep(0.5)
+    return _now(totp, *args, **kwargs)
+
+
+_now = pyotp.TOTP.now
+
 
 class PasPluginsOtpLayer(PloneSandboxLayer):
     defaultBases = (PLONE_FIXTURE,)
@@ -24,6 +41,15 @@ class PasPluginsOtpLayer(PloneSandboxLayer):
     def setUpPloneSite(self, portal):
         applyProfile(portal, "plone.restapi:default")
         applyProfile(portal, "pas.plugins.tfa:default")
+
+    def setUp(self):
+        super().setUp()
+        # Tests make codes with TOTP.now(); the add-on itself doesn't.
+        pyotp.TOTP.now = _now_with_time_left
+
+    def tearDown(self):
+        pyotp.TOTP.now = _now
+        super().tearDown()
 
 
 PAS_PLUGINS_OTP_FIXTURE = PasPluginsOtpLayer()
