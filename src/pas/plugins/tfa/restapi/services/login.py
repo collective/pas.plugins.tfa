@@ -2,11 +2,13 @@ from pas.plugins.tfa.interfaces import LOCKED_KEY
 from pas.plugins.tfa.interfaces import OTP_CHALLENGE_KEY
 from pas.plugins.tfa.interfaces import RECOVERY_CODES_KEY
 from pas.plugins.tfa.restapi.services import json_object
+from pas.plugins.tfa.restapi.services import log_in
 from pas.plugins.tfa.throttle import LOCK_TIME
 from plone import api
+from plone.protect.interfaces import IDisableCSRFProtection
 from plone.restapi.services.auth.login import Login as BaseLogin
-from plone.restapi.services.auth.renew import Renew
 from zope.annotation.interfaces import IAnnotations
+from zope.interface import alsoProvides
 
 
 class Login(BaseLogin):
@@ -21,10 +23,16 @@ class Login(BaseLogin):
         if "otp" not in data:
             return super().reply()
         if not api.user.is_anonymous():
-            # user is authenticated with pas, generate a new auth_token
-            result = Renew.reply(self)
+            # The plugin accepted the code: log in as after a password.
+            alsoProvides(self.request, IDisableCSRFProtection)
+            token = log_in(self.context, self.request, api.user.get_current().getId())
+            if token is None:
+                return self.error(
+                    501, "Login failed", "JWT authentication plugin not installed."
+                )
+            result = {"token": token}
             recovery_codes = annotations.get(RECOVERY_CODES_KEY)
-            if recovery_codes and isinstance(result, dict):
+            if recovery_codes:
                 # 2FA was just set up: the codes are shown once.
                 result["recovery_codes"] = recovery_codes
             return result

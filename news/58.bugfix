@@ -1,0 +1,1 @@
+A login with a code through `@login` now sets the login time and fires the "user logged in" event, as a login with a password or a passkey does. @jladage

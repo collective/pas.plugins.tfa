@@ -144,3 +144,53 @@ class ServiceEndpointLoginFunctionalTest(FunctionalBase):
                 transaction.commit()
             else:
                 self.assertIsNone(data["qr_code"])
+
+    def test_code_login_logs_in(self):
+        # Logging in with a code sets the login time and fires the
+        # logged-in event, as a login with only a password does.
+        from DateTime import DateTime
+        from Products.PlonePAS.interfaces.events import IUserLoggedInEvent
+        from zope.component import getGlobalSiteManager
+
+        import pyotp
+        import requests
+
+        events = []
+        gsm = getGlobalSiteManager()
+        gsm.registerHandler(events.append, (IUserLoggedInEvent,))
+        self.addCleanup(gsm.unregisterHandler, events.append, (IUserLoggedInEvent,))
+
+        secret = pyotp.random_base32()
+        member = self._getMember(TEST_USER_NAME)
+        member.setMemberProperties(
+            mapping={
+                "two_factor_authentication_enabled": True,
+                "two_factor_authentication_secret": secret,
+            }
+        )
+        transaction.commit()
+        start = DateTime()
+
+        response = requests.post(
+            f"{self.portal.absolute_url()}/@login",
+            headers={"Accept": "application/json"},
+            json={"login": TEST_USER_NAME, "password": TEST_USER_PASSWORD},
+        )
+        transaction.commit()
+        signature = response.json()["signature"]
+        self.assertEqual(events, [])
+
+        response = requests.post(
+            f"{self.portal.absolute_url()}/@login",
+            headers={"Accept": "application/json"},
+            json={
+                "login": TEST_USER_NAME,
+                "otp": pyotp.TOTP(secret).now(),
+                "signature": signature,
+            },
+        )
+        transaction.commit()
+        self.assertIn("token", response.json())
+        self.assertEqual([event.object.getId() for event in events], [TEST_USER_ID])
+        login_time = self._getMember(TEST_USER_NAME).getProperty("login_time")
+        self.assertGreaterEqual(login_time, start - 1 / 86400)
