@@ -5,8 +5,20 @@ from plone.testing.zope import Browser
 from urllib.parse import parse_qs
 from urllib.parse import urlparse
 
+import pyotp
+import time
 import transaction
 import unittest
+
+
+def fresh_code(secret, margin=3):
+    """The current code of the secret, made when at least ``margin`` seconds
+    of its 30 second time step are left: a code made at the very end is
+    refused when the request reaches the server in the next time step."""
+    totp = pyotp.TOTP(secret)
+    while totp.interval - time.time() % totp.interval < margin:
+        time.sleep(0.5)
+    return totp.now()
 
 
 class FunctionalBase(unittest.TestCase):

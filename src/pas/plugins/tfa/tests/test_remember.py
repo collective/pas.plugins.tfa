@@ -1,6 +1,7 @@
 from pas.plugins.tfa.interfaces import ITFASettings
 from pas.plugins.tfa.remember import COOKIE_NAME
 from pas.plugins.tfa.testing import PAS_PLUGINS_OTP_INTEGRATION_TESTING
+from pas.plugins.tfa.tests.base import fresh_code
 from pas.plugins.tfa.tests.test_setup_view import SetupBase
 from plone import api
 from plone.app.testing import TEST_USER_NAME
@@ -25,9 +26,7 @@ class TestRememberDevice(SetupBase):
     def login_with_code(self, browser, remember):
         self.login(browser)
         self.assertIn("@@tfa", browser.url)
-        browser.getControl(name="form.widgets.token").value = pyotp.TOTP(
-            self.secret
-        ).now()
+        browser.getControl(name="form.widgets.token").value = fresh_code(self.secret)
         if remember:
             browser.getControl(name="form.widgets.remember:list").value = ["selected"]
         browser.getControl(name="form.buttons.verify").click()
