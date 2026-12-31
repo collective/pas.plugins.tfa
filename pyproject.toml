@@ -168,6 +168,13 @@ ignore = [
 ##
 
 
+[tool.zest-releaser]
+# The Makefile pushes the commits and the tag together, at the end.
+push-changes = false
+# Override a possible "extra-message = [ci skip]" in ~/.pypirc: it would
+# also skip CI on the tag.
+extra-message = ""
+
 ##
 # Add extra configuration options in .meta.toml:
 #  [pyproject]

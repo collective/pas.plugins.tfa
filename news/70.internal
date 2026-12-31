@@ -1,0 +1,1 @@
+`make release`: prerelease, release and postrelease of zest.releaser with towncrier, then one push of `main` and the tag, so CI runs once, for the tag. @jladage

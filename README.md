@@ -255,6 +255,16 @@ describe your work shortly @username
 
 ```
 
+### Make a release
+
+On an up-to-date `main`:
+
+```
+make release
+```
+
+This runs prerelease, release (with the upload to PyPI) and postrelease of zest.releaser, with towncrier for `CHANGES.md`, and then pushes `main` and the tag at once. The last commit on `main` has `[skip ci]`, so CI runs once, for the tag. Add `RELEASE_ARGS=--no-input` to take the default answers.
+
 ## Authors
 
 This add-on is heavily inspired by and built upon collective.googleauthenticator (major credit goes to its contributors).
