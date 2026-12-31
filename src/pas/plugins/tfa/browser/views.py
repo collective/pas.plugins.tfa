@@ -31,6 +31,7 @@ from zope.i18n import translate
 from zope.schema import Bool
 from zope.schema import TextLine
 
+import copy
 import html
 
 
@@ -77,18 +78,6 @@ class ITokenForm(model.Schema):
     )
 
 
-class ITokenFormAdd(model.Schema):
-    """
-    Interface for the 2FA Token validation form.
-    """
-
-    token = TextLine(
-        title=_("Enter code"),
-        description=_("Enter the verification code."),
-        required=True,
-    )
-
-
 class TokenForm(AutoExtensibleForm, form.Form):
     """
     Form for the 2FA Token validation. Any user that has
@@ -99,7 +88,6 @@ class TokenForm(AutoExtensibleForm, form.Form):
     ignoreContext = True
     schema = ITokenForm
     label = _("Two-step verification")
-    # TODO: questo va personalizzato in base al device 2FA dell'utente
     description = _("Confirm your login by entering the verification " "token.")
 
     def action(self):
@@ -213,12 +201,12 @@ class TokenForm(AutoExtensibleForm, form.Form):
         # the credentials in our authenticator plugin.
         drop_login_failed_msg(request)
 
-        # Updating the description
-        token_field = self.fields.get("token")
-        if token_field:
-            token_field.field.description = self.token_description
-
         result = super().updateFields(*args, **kwargs)
+        # The description of this form, on a copy: the schema field is
+        # shared by both forms and all requests.
+        token = copy.copy(ITokenForm["token"])
+        token.description = self.token_description
+        self.fields = field.Fields(token) + self.fields.omit("token")
         if "remember" in self.fields and not is_remember_enabled():
             self.fields = self.fields.omit("remember")
         return result
@@ -226,15 +214,10 @@ class TokenForm(AutoExtensibleForm, form.Form):
 
 class TokenFormAdd(TokenForm):
 
-    fields = field.Fields(ITokenFormAdd)
-
     # There are no recovery codes before the setup is complete. A reset is
     # confirmed on the setup page, not here.
     kind = SETUP
     token_description = _("Enter the code from your authenticator app.")
-
-    def updateFields(self, *args, **kwargs):
-        super().updateFields(*args, **kwargs)
 
 
 # View for the ``TokenForm``.

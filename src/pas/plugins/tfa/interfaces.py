@@ -1,4 +1,5 @@
-"""Module where all interfaces, events and exceptions live."""
+"""The browser layer, the control panel settings, and the keys of what
+the plugin stores on the request."""
 
 from pas.plugins.tfa import _
 from zope import schema

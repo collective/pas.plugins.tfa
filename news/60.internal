@@ -1,0 +1,1 @@
+Removed commented-out and unused code (the IP whitelist, `create_and_deliver_token`, `ITokenFormAdd` and an empty `updateFields`), the Italian TODOs, and the outdated docstrings of the plugin and `interfaces.py`. The code pages set their description on a copy of the field, not on the shared schema field. @jladage

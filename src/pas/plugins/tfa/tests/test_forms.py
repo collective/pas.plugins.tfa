@@ -225,6 +225,31 @@ class TestFunctionalForms(FunctionalBase):
         self.assertIn("@@tfa-add", browser.url)
         self.assertIn("data:image/png", browser.contents)
 
+    def test_each_form_has_its_own_description(self):
+        # Both pages use the same schema field; neither changes it.
+        from pas.plugins.tfa.browser.views import ITokenForm
+
+        description = ITokenForm["token"].description
+        recovery = "or one of your recovery codes"
+        browser = self._anon_browser()
+        browser.open(f"{self.portal.absolute_url()}/login")
+        browser.getControl(name="__ac_name").value = TEST_USER_NAME
+        browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+        browser.getControl(name="buttons.login").click()
+        self.assertIn("@@tfa-add", browser.url)
+        self.assertIn("Enter the code from your authenticator app.", browser.contents)
+        self.assertNotIn(recovery, browser.contents)
+
+        self.set_secret(self._getMember(TEST_USER_NAME))
+        browser = self._anon_browser()
+        browser.open(f"{self.portal.absolute_url()}/login")
+        browser.getControl(name="__ac_name").value = TEST_USER_NAME
+        browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+        browser.getControl(name="buttons.login").click()
+        self.assertIn("@@tfa?", browser.url)
+        self.assertIn(recovery, browser.contents)
+        self.assertEqual(ITokenForm["token"].description, description)
+
     def test_tfaddform_again_after_closing_it(self):
         # A user who closes the QR code page without entering a code
         # gets the QR code again at the next login.
