@@ -178,8 +178,9 @@ has no passkey pages yet; the [REST API](#passkeys-1) has everything.
   *Required*, the user sets 2FA up again at the next login.
 - **Deleted users**: their recovery codes and passkeys are removed too, so a
   new user with the same id doesn't get them.
-- **Translations**: the messages are in `src/pas/plugins/tfa/locales`, so far
-  in English only. Translations are welcome.
+- **Translations**: Dutch, French, German, Italian, Portuguese and Spanish.
+  Plone shows them in the language of the site or the browser. To add a
+  language, see [Translations](#translations).
 
 ## Security
 
@@ -293,6 +294,21 @@ Describe your change shortly. @username
 
 The types are `breaking`, `feature`, `bugfix`, `internal`, `documentation` and
 `tests`. towncrier collects them into `CHANGES.md` at the release.
+
+### Translations
+
+The messages are in `src/pas/plugins/tfa/locales`. After changing messages in
+the code or templates, run:
+
+```shell
+make i18n
+```
+
+This rebuilds `pas.plugins.tfa.pot` and updates the `.po` file of every
+language; then fill in the new `msgstr` lines. To add a language, create its
+folder first, for example `mkdir src/pas/plugins/tfa/locales/sv`. Releases
+include the compiled `.mo` files. To see the translations in a development
+instance, set the environment variable `zope_i18n_compile_mo_files=true`.
 
 ### Make a release
 

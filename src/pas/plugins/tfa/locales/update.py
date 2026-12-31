@@ -1,72 +1,66 @@
+"""Rebuild the .pot file and sync the .po files of all languages.
+
+Run ``make i18n``. To add a language, create its folder first, for example
+``mkdir locales/sv``: this creates ``sv/LC_MESSAGES/pas.plugins.tfa.po``.
+"""
+
 from pathlib import Path
 
-import os
+import shutil
 import subprocess
 
 domain = "pas.plugins.tfa"
-os.chdir(Path(__file__).parent.parent)
-os.chdir("../../../")
-target_path = "src/pas/tfa/"
-locale_path = target_path + "locales/"
-i18ndude = "./bin/i18ndude"
-
-# ignore node_modules files resulting in errors
-excludes = '"*.html *json-schema*.xml"'
-
-
-def locale_folder_setup():
-    os.chdir(locale_path)
-    languages = [d for d in os.listdir(".") if os.path.isdir(d)]
-    for lang in languages:
-        folder = os.listdir(lang)
-        if "LC_MESSAGES" in folder:
-            continue
-        else:
-            lc_messages_path = lang + "/LC_MESSAGES/"
-            os.mkdir(lc_messages_path)
-            cmd = "msginit --locale={} --input={}.pot --output={}/LC_MESSAGES/{}.po".format(  # NOQA: E501
-                lang,
-                domain,
-                lang,
-                domain,
-            )
-            subprocess.call(
-                cmd,
-                shell=True,
-            )
-
-    os.chdir("../../../../")
+locale_path = Path(__file__).parent
+target_path = locale_path.parent
+# Leave out files that aren't templates or that i18ndude can't parse.
+excludes = "*.html *json-schema*.xml"
+PO_HEADER = """\
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\\n"
+"Content-Transfer-Encoding: 8bit\\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\\n"
+"Language-Code: {language}\\n"
+"Language-Name: {language}\\n"
+"Preferred-Encodings: utf-8\\n"
+"Domain: {domain}\\n"
+"Language: {language}\\n"
+"""
 
 
-def _rebuild():
-    cmd = "{i18ndude} rebuild-pot --pot {locale_path}/{domain}.pot --exclude {excludes} --create {domain} {target_path}".format(  # NOQA: E501
-        i18ndude=i18ndude,
-        locale_path=locale_path,
-        domain=domain,
-        target_path=target_path,
-        excludes=excludes,
-    )
-    subprocess.call(
-        cmd,
-        shell=True,
-    )
-
-
-def _sync():
-    cmd = "{} sync --pot {}/{}.pot {}*/LC_MESSAGES/{}.po".format(
-        i18ndude,
-        locale_path,
-        domain,
-        locale_path,
-        domain,
-    )
-    subprocess.call(
-        cmd,
-        shell=True,
-    )
+def i18ndude(*args):
+    command = shutil.which("i18ndude")
+    command = [command] if command else ["uvx", "i18ndude"]
+    subprocess.run([*command, *args], check=True)
 
 
 def update_locale():
-    locale_folder_setup()
-    _sync()
-    _rebuild()
+    pot = locale_path / f"{domain}.pot"
+    i18ndude(
+        "rebuild-pot",
+        "--pot",
+        str(pot),
+        "--exclude",
+        excludes,
+        "--create",
+        domain,
+        str(target_path),
+    )
+    languages = sorted(
+        path
+        for path in locale_path.iterdir()
+        if path.is_dir() and not path.name.startswith("_")
+    )
+    po_files = []
+    for language in languages:
+        po = language / "LC_MESSAGES" / f"{domain}.po"
+        if not po.exists():
+            # i18ndude sync only updates existing files.
+            po.parent.mkdir(exist_ok=True)
+            po.write_text(PO_HEADER.format(language=language.name, domain=domain))
+        po_files.append(str(po))
+    i18ndude("sync", "--pot", str(pot), *po_files)
+
+
+if __name__ == "__main__":
+    update_locale()

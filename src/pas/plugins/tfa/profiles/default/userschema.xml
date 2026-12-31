@@ -22,7 +22,7 @@
            type="zope.schema.TextLine"
     >
       <required>False</required>
-      <title i18n:translate="label_homepage">Two Factor Secret</title>
+      <title i18n:translate="label_two_factor_authentication_secret">Two Factor Secret</title>
     </field>
   </schema>
 </model>
