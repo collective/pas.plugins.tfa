@@ -4,10 +4,10 @@ Only a salted PBKDF2 hash of each code is stored, on the PAS plugin, so the
 codes are not part of the user's properties and can't be shown again.
 """
 
+from .storage import get_tree
+from .storage import RECOVERY_CODES
 from .throttle import is_locked
 from .throttle import reset_failures
-from BTrees.OOBTree import OOBTree
-from plone import api
 
 import hashlib
 import hmac
@@ -21,15 +21,7 @@ ITERATIONS = 100_000
 
 
 def _storage(create=False):
-    from .setuphandlers import PLUGIN_ID
-
-    plugin = api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
-    if plugin is None:
-        return None
-    storage = getattr(plugin, "_recovery_codes", None)
-    if storage is None and create:
-        storage = plugin._recovery_codes = OOBTree()
-    return storage
+    return get_tree(RECOVERY_CODES, create)
 
 
 def _normalize(code):

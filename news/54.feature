@@ -1,0 +1,1 @@
+Sites that installed an earlier version get the control panel, the settings, the actions and the warning with the upgrade step to 1001. Uninstalling also removes the 2FA settings of all users, so after a reinstall nobody has 2FA on without recovery codes or passkeys. @jladage

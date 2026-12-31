@@ -1,0 +1,1 @@
+The data on the PAS plugin is in one module, `storage.py`, and the plugin gets its trees when it is made. Used passkey challenges are kept ordered by expiry, so a login no longer reads all of them. @jladage

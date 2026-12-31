@@ -10,7 +10,11 @@ Challenges are not stored until they are used: the browser gets the challenge
 with an expiry time, signed with the keyring secret, and sends it back.
 """
 
-from BTrees.OOBTree import OOBTree
+from .constants import PLUGIN_ID
+from .storage import get_tree
+from .storage import PASSKEY_USERS
+from .storage import PASSKEYS
+from .storage import USED_CHALLENGES
 from plone import api
 from plone.keyring.interfaces import IKeyManager
 from plone.restapi.pas.plugin import JWTAuthenticationPlugin
@@ -40,31 +44,14 @@ REGISTER = "register"
 LOGIN = "login"
 
 
-def _plugin():
-    from .setuphandlers import PLUGIN_ID
-
-    return api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
-
-
-def _tree(name, create=False):
-    plugin = _plugin()
-    if plugin is None:
-        return None
-    tree = getattr(plugin, name, None)
-    if tree is None and create:
-        tree = OOBTree()
-        setattr(plugin, name, tree)
-    return tree
-
-
 def _credentials(create=False):
     """credential id (base64url) -> dict with the user id and public key."""
-    return _tree("_passkeys", create)
+    return get_tree(PASSKEYS, create)
 
 
 def _user_index(create=False):
     """user id -> tuple of credential ids."""
-    return _tree("_passkey_users", create)
+    return get_tree(PASSKEY_USERS, create)
 
 
 def relying_party():
@@ -174,13 +161,20 @@ def _use_challenge(token, purpose, user_id=""):
         return None
     if not hmac.compare_digest(signature, _sign(purpose, user, encoded, expires)):
         return None
-    used = _tree("_passkey_challenges", create=True)
+    used = get_tree(USED_CHALLENGES, create=True)
+    # The tree is ordered by expiry: only the expired challenges are read.
     now = time.time()
-    for old in [key for key, until in used.items() if until < now]:
-        del used[old]
-    if encoded in used:
+    expired = []
+    for key in used.keys():
+        if key[0] >= now:
+            break
+        expired.append(key)
+    for key in expired:
+        del used[key]
+    key = (expires_at, encoded)
+    if key in used:
         return None
-    used[encoded] = expires_at
+    used[key] = None
     return base64url_to_bytes(encoded)
 
 
@@ -196,10 +190,9 @@ def check_password(user, password):
     if not password or not isinstance(password, str):
         return False
     pas = api.portal.get_tool("acl_users")
-    plugin = _plugin()
     credentials = {"login": user.getUserName(), "password": password}
     for plugin_id, authenticator in pas.plugins.listPlugins(IAuthenticationPlugin):
-        if plugin is not None and plugin_id == plugin.getId():
+        if plugin_id == PLUGIN_ID:
             continue
         if isinstance(authenticator, JWTAuthenticationPlugin):
             continue

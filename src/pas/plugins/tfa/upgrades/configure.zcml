@@ -1,0 +1,21 @@
+<configure
+    xmlns="http://namespaces.zope.org/zope"
+    xmlns:genericsetup="http://namespaces.zope.org/genericsetup"
+    >
+
+  <genericsetup:upgradeSteps
+      profile="pas.plugins.tfa:default"
+      source="1000"
+      destination="1001"
+      >
+    <genericsetup:upgradeDepends
+        title="Add the control panel, the settings, the actions, the warning and the property for a new key"
+        import_steps="actions controlpanel memberdata-properties plone.app.registry viewlets"
+        />
+    <genericsetup:upgradeStep
+        title="Create the storage on the PAS plugin"
+        handler=".create_storage"
+        />
+  </genericsetup:upgradeSteps>
+
+</configure>

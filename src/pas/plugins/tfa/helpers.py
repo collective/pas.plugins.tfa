@@ -2,10 +2,11 @@ from . import logger
 from .interfaces import ITFASettings
 from .interfaces import POLICY_OPTIONAL
 from .interfaces import POLICY_REQUIRED
+from .storage import get_tree
+from .storage import USED_TIMECODES
 from .throttle import is_locked
 from .throttle import record_failure
 from .throttle import reset_failures
-from BTrees.OOBTree import OOBTree
 from datetime import datetime
 from io import BytesIO
 from plone import api
@@ -339,14 +340,9 @@ def accept_timecode(user_id, timecode, secret=""):
     :param string secret:
     :return bool:
     """
-    from .setuphandlers import PLUGIN_ID
-
-    plugin = api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
-    if plugin is None:
-        return True
-    used = getattr(plugin, "_used_timecodes", None)
+    used = get_tree(USED_TIMECODES, create=True)
     if used is None:
-        used = plugin._used_timecodes = OOBTree()
+        return True
     fingerprint = hashlib.sha256(secret.encode()).hexdigest()[:16]
     last = used.get(user_id)
     if isinstance(last, int):
@@ -360,10 +356,7 @@ def accept_timecode(user_id, timecode, secret=""):
 
 def forget_used_code(user_id):
     """Forget the last used time step of the user (see ``accept_timecode``)."""
-    from .setuphandlers import PLUGIN_ID
-
-    plugin = api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
-    used = getattr(plugin, "_used_timecodes", None)
+    used = get_tree(USED_TIMECODES)
     if used is not None and user_id in used:
         del used[user_id]
 

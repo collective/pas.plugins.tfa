@@ -7,8 +7,8 @@ a user out needs the password (the signature of the password step) or a
 session of the user.
 """
 
-from BTrees.OOBTree import OOBTree
-from plone import api
+from .storage import FAILED_CODES
+from .storage import get_tree
 
 import time
 
@@ -17,15 +17,7 @@ LOCK_TIME = 15 * 60
 
 
 def _storage(create=False):
-    from .setuphandlers import PLUGIN_ID
-
-    plugin = api.portal.get_tool("acl_users")._getOb(PLUGIN_ID, None)
-    if plugin is None:
-        return None
-    storage = getattr(plugin, "_failed_codes", None)
-    if storage is None and create:
-        storage = plugin._failed_codes = OOBTree()
-    return storage
+    return get_tree(FAILED_CODES, create)
 
 
 def _failures(user_id, now):
