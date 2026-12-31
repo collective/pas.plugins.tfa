@@ -27,6 +27,9 @@ i18ndude_extra_lines = """
 
 [pyproject]
 dependencies_ignores = "['iw.rejectanonymous']"
+check_manifest_ignores = """
+    "docs/images/*",
+"""
 extra_lines = """
 [tool.zest-releaser]
 # The Makefile pushes the commits and the tag together, at the end.

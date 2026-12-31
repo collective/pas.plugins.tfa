@@ -150,6 +150,7 @@ ignore = [
     "dependabot.yml",
     "mx.ini",
     "tox.ini",
+    "docs/images/*",
 
 ]
 
