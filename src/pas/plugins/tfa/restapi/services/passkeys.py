@@ -1,7 +1,6 @@
 """``@passkeys``: the logged-in user's passkeys, and ``@passkey-login``:
 logging in with a passkey instead of password and code."""
 
-from AccessControl.SecurityManagement import newSecurityManager
 from pas.plugins.tfa.passkeys import authenticate
 from pas.plugins.tfa.passkeys import authentication_options
 from pas.plugins.tfa.passkeys import check_password
@@ -10,11 +9,10 @@ from pas.plugins.tfa.passkeys import register_passkey
 from pas.plugins.tfa.passkeys import registration_options
 from pas.plugins.tfa.passkeys import remove_passkey
 from pas.plugins.tfa.restapi.services import json_object
+from pas.plugins.tfa.restapi.services import log_in
 from plone import api
 from plone.protect.interfaces import IDisableCSRFProtection
 from plone.restapi.services import Service
-from Products.PluggableAuthService.interfaces.plugins import IAuthenticationPlugin
-from zope.component import getMultiAdapter
 from zope.interface import alsoProvides
 from zope.interface import implementer
 from zope.publisher.interfaces import IPublishTraverse
@@ -99,23 +97,11 @@ class PasskeyLogin(TraversingService):
             return self.error(
                 401, "Invalid credentials", "The passkey is not valid for this site."
             )
-        jwt_plugin = None
-        pas = api.portal.get_tool("acl_users")
-        for _id, plugin in pas.plugins.listPlugins(IAuthenticationPlugin):
-            if plugin.meta_type == "JWT Authentication Plugin":
-                jwt_plugin = plugin
-                break
-        if jwt_plugin is None:
+        token = log_in(self.context, self.request, user_id)
+        if token is None:
             return self.error(
                 501, "Login failed", "JWT authentication plugin not installed."
             )
-        # The same steps after login as plone.restapi's @login: login time,
-        # the "user logged in" event and the session cookie.
-        newSecurityManager(self.request, pas.getUserById(user_id))
-        getMultiAdapter((self.context, self.request), name="login")._post_login()
-        token = jwt_plugin.create_token(
-            user_id, data={"fullname": user.getProperty("fullname")}
-        )
         return {"token": token}
 
     def check_permission(self):
