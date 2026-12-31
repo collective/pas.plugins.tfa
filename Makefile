@@ -1,7 +1,11 @@
 build-js:
 	npx minify src/pas/plugins/tfa/browser/static/js/main.js > src/pas/plugins/tfa/browser/static/js/main.min.js
 
-ZEST_RELEASER = uvx --from zest.releaser --with 'zestreleaser.towncrier>=2.0.0'
+.PHONY: i18n
+i18n: ## Rebuild the .pot file and update the .po files of all languages
+	python3 src/pas/plugins/tfa/locales/update.py
+
+ZEST_RELEASER = uvx --from zest.releaser --with 'zestreleaser.towncrier>=2.0.0' --with zest.pocompile
 # For example RELEASE_ARGS=--no-input: the default answers.
 RELEASE_ARGS ?=
 

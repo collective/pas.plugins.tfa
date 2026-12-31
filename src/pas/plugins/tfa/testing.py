@@ -6,6 +6,7 @@ from plone.app.testing import PLONE_FIXTURE
 from plone.app.testing import PloneSandboxLayer
 from plone.testing.zope import WSGI_SERVER_FIXTURE
 
+import os
 import pyotp
 import time
 
@@ -35,7 +36,12 @@ class PasPluginsOtpLayer(PloneSandboxLayer):
         import pas.plugins.tfa
         import plone.restapi
 
-        self.loadZCML(package=pas.plugins.tfa)
+        # Compile the .po files, as zest.pocompile does for a release.
+        os.environ["zope_i18n_compile_mo_files"] = "true"
+        try:
+            self.loadZCML(package=pas.plugins.tfa)
+        finally:
+            del os.environ["zope_i18n_compile_mo_files"]
         self.loadZCML(package=plone.restapi)
 
     def setUpPloneSite(self, portal):

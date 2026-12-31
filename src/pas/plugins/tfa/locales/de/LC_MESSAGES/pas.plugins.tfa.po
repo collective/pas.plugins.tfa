@@ -1,0 +1,313 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"POT-Creation-Date: 2026-12-31 12:31+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI +ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Language-Code: de\n"
+"Language-Name: de\n"
+"Preferred-Encodings: utf-8\n"
+"Domain: pas.plugins.tfa\n"
+"Language: de\n"
+
+#: pas/plugins/tfa/interfaces.py:58
+msgid "After login, users without two-factor authentication see a warning with a link to set it up. Only when two-factor authentication is optional."
+msgstr "Nach der Anmeldung sehen Benutzer ohne Zwei-Faktor-Authentifizierung eine Warnung mit einem Link zur Einrichtung. Nur wenn die Zwei-Faktor-Authentifizierung optional ist."
+
+#: pas/plugins/tfa/interfaces.py:45
+msgid "Allow users to remember a device for 30 days"
+msgstr "Benutzern erlauben, sich ein Gerät 30 Tage lang zu merken"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:157
+msgid "Can't scan the QR code?"
+msgstr "Können Sie den QR-Code nicht scannen?"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:181
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:162
+msgid "Code"
+msgstr "Code"
+
+#: pas/plugins/tfa/browser/views.py:91
+msgid "Confirm your login by entering the verification token."
+msgstr "Bestätigen Sie Ihre Anmeldung mit dem Bestätigungscode."
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:51
+msgid "Continue"
+msgstr "Weiter"
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:19
+msgid "Copied"
+msgstr "Kopiert"
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:19
+msgid "Copy"
+msgstr "Kopieren"
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:14
+msgid "Download"
+msgstr "Herunterladen"
+
+#: pas/plugins/tfa/browser/views.py:70
+msgid "Enter code"
+msgstr "Code eingeben"
+
+#: pas/plugins/tfa/plugins.py:195
+msgid "Enter the code from your authenticator app to log in."
+msgstr "Geben Sie den Code aus Ihrer Authenticator-App ein, um sich anzumelden."
+
+#: pas/plugins/tfa/browser/views.py:168
+msgid "Enter the code from your authenticator app, or one of your recovery codes."
+msgstr "Geben Sie den Code aus Ihrer Authenticator-App oder einen Ihrer Wiederherstellungscodes ein."
+
+#: pas/plugins/tfa/browser/views.py:220
+msgid "Enter the code from your authenticator app."
+msgstr "Geben Sie den Code aus Ihrer Authenticator-App ein."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:154
+msgid "Enter the code that the app shows, to confirm it works."
+msgstr "Geben Sie den Code ein, den die App anzeigt, um zu bestätigen, dass sie funktioniert."
+
+#: pas/plugins/tfa/browser/views.py:71
+msgid "Enter the verification code."
+msgstr "Geben Sie den Bestätigungscode ein."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:158
+msgid "Enter this key in your authenticator app:"
+msgstr "Geben Sie diesen Schlüssel in Ihre Authenticator-App ein:"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:69
+msgid "For a new phone or authenticator app, set up two-factor authentication again with a new key. Your current app keeps working until you enter a valid code from the new one."
+msgstr "Für ein neues Telefon oder eine neue Authenticator-App richten Sie die Zwei-Faktor-Authentifizierung mit einem neuen Schlüssel erneut ein. Ihre bisherige App funktioniert weiter, bis Sie einen gültigen Code aus der neuen eingeben."
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:45
+msgid "I have stored my recovery codes"
+msgstr "Ich habe meine Wiederherstellungscodes gespeichert"
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:6
+msgid "If you lose your phone, you can log in with one of these codes instead of a code from the app. Each code works once."
+msgstr "Wenn Sie Ihr Telefon verlieren, können Sie sich mit einem dieser Codes statt mit einem Code aus der App anmelden. Jeder Code funktioniert nur einmal."
+
+#: pas/plugins/tfa/configure.zcml:36
+msgid "Installs the pas.plugins.tfa add-on."
+msgstr "Installiert das Add-on pas.plugins.tfa."
+
+#: pas/plugins/tfa/browser/views.py:133
+msgid "Invalid token or token expired."
+msgstr "Ungültiger oder abgelaufener Code."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:59
+msgid "Make new recovery codes"
+msgstr "Neue Wiederherstellungscodes erstellen"
+
+#: pas/plugins/tfa/restapi/services/update.py:58
+msgid "OTP Value is invalid"
+msgstr "Der Code ist ungültig"
+
+#: pas/plugins/tfa/interfaces.py:36
+msgid "Optional"
+msgstr "Optional"
+
+#: pas/plugins/tfa/interfaces.py:29
+msgid "Optional: each user decides whether to set up two-factor authentication. Required: users without two-factor authentication must set it up the next time they log in, and can't turn it off."
+msgstr "Optional: Jeder Benutzer entscheidet selbst, ob er die Zwei-Faktor-Authentifizierung einrichtet. Erforderlich: Benutzer ohne Zwei-Faktor-Authentifizierung müssen sie bei der nächsten Anmeldung einrichten und können sie nicht ausschalten."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:142
+msgid "QR code"
+msgstr "QR-Code"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:33
+msgid "Recovery codes"
+msgstr "Wiederherstellungscodes"
+
+#: pas/plugins/tfa/browser/views.py:76
+msgid "Remember this device for 30 days"
+msgstr "Dieses Gerät 30 Tage lang merken"
+
+#: pas/plugins/tfa/interfaces.py:37
+msgid "Required"
+msgstr "Erforderlich"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:68
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:88
+msgid "Reset 2FA"
+msgstr "2FA zurücksetzen"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:153
+msgid "Scan the QR code with an authenticator app on your phone."
+msgstr "Scannen Sie den QR-Code mit einer Authenticator-App auf Ihrem Telefon."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:206
+msgid "Set up 2FA"
+msgstr "2FA einrichten"
+
+#: pas/plugins/tfa/browser/templates/warning.pt:13
+msgid "Set up 2FA now"
+msgstr "2FA jetzt einrichten"
+
+#: pas/plugins/tfa/plugins.py:192
+msgid "Set up two-factor authentication to log in."
+msgstr "Richten Sie die Zwei-Faktor-Authentifizierung ein, um sich anzumelden."
+
+#: pas/plugins/tfa/interfaces.py:46
+msgid "Shows a checkbox \"Remember this device for 30 days\" at the code step. On a remembered device, logging in needs only the password."
+msgstr "Zeigt beim Code-Schritt ein Kontrollkästchen „Dieses Gerät 30 Tage lang merken“. Auf einem gemerkten Gerät ist zur Anmeldung nur das Passwort nötig."
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:7
+msgid "Store them somewhere safe, for example in a password manager. They are not shown again."
+msgstr "Bewahren Sie sie an einem sicheren Ort auf, zum Beispiel in einem Passwort-Manager. Sie werden nicht noch einmal angezeigt."
+
+#: pas/plugins/tfa/browser/setup.py:119
+msgid "The code is not valid. Enter the current code."
+msgstr "Der Code ist ungültig. Geben Sie den aktuellen Code ein."
+
+#: pas/plugins/tfa/browser/setup.py:95
+msgid "The code is not valid. No new recovery codes were made."
+msgstr "Der Code ist ungültig. Es wurden keine neuen Wiederherstellungscodes erstellt."
+
+#: pas/plugins/tfa/browser/setup.py:111
+msgid "The code is not valid. Two-factor authentication is not reset."
+msgstr "Der Code ist ungültig. Die Zwei-Faktor-Authentifizierung wurde nicht zurückgesetzt."
+
+#: pas/plugins/tfa/browser/setup.py:137
+msgid "The code is not valid. Two-factor authentication is still on."
+msgstr "Der Code ist ungültig. Die Zwei-Faktor-Authentifizierung ist weiterhin eingeschaltet."
+
+#: pas/plugins/tfa/browser/views.py:126
+msgid "This link is invalid or has expired. Log in again."
+msgstr "Dieser Link ist ungültig oder abgelaufen. Melden Sie sich erneut an."
+
+#: pas/plugins/tfa/browser/views.py:246
+msgid "This link is invalid or has expired. Please log in again."
+msgstr "Dieser Link ist ungültig oder abgelaufen. Bitte melden Sie sich erneut an."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:47
+msgid "To make new recovery codes, enter the code from your authenticator app, or one of your recovery codes"
+msgstr "Um neue Wiederherstellungscodes zu erstellen, geben Sie den Code aus Ihrer Authenticator-App oder einen Ihrer Wiederherstellungscodes ein"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:76
+msgid "To reset two-factor authentication, enter the code from your authenticator app, or a recovery code if you lost your phone"
+msgstr "Um die Zwei-Faktor-Authentifizierung zurückzusetzen, geben Sie den Code aus Ihrer Authenticator-App ein, oder einen Wiederherstellungscode, wenn Sie Ihr Telefon verloren haben"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:108
+msgid "To turn off two-factor authentication, enter the code from your authenticator app"
+msgstr "Um die Zwei-Faktor-Authentifizierung auszuschalten, geben Sie den Code aus Ihrer Authenticator-App ein"
+
+#: pas/plugins/tfa/browser/setup.py:46
+#: pas/plugins/tfa/browser/views.py:128
+msgid "Too many wrong codes. Try again in ${minutes} minutes."
+msgstr "Zu viele falsche Codes. Versuchen Sie es in ${minutes} Minuten erneut."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:97
+msgid "Turn off"
+msgstr "Ausschalten"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:121
+msgid "Turn off 2FA"
+msgstr "2FA ausschalten"
+
+#: pas/plugins/tfa/browser/controlpanel.py:11
+#: pas/plugins/tfa/browser/templates/setup.pt:13
+#: pas/plugins/tfa/interfaces.py:28
+msgid "Two-factor authentication"
+msgstr "Zwei-Faktor-Authentifizierung"
+
+#: pas/plugins/tfa/browser/templates/warning.pt:12
+msgid "Two-factor authentication is not enabled yet."
+msgstr "Die Zwei-Faktor-Authentifizierung ist noch nicht eingeschaltet."
+
+#: pas/plugins/tfa/browser/setup.py:141
+#: pas/plugins/tfa/browser/templates/setup.pt:194
+msgid "Two-factor authentication is off."
+msgstr "Die Zwei-Faktor-Authentifizierung ist ausgeschaltet."
+
+#: pas/plugins/tfa/browser/setup.py:129
+#: pas/plugins/tfa/browser/templates/setup.pt:18
+msgid "Two-factor authentication is on."
+msgstr "Die Zwei-Faktor-Authentifizierung ist eingeschaltet."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:25
+msgid "Two-factor authentication is on. When you log in, you enter a code from your authenticator app after your password."
+msgstr "Die Zwei-Faktor-Authentifizierung ist eingeschaltet. Bei der Anmeldung geben Sie nach Ihrem Passwort einen Code aus Ihrer Authenticator-App ein."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:29
+msgid "Two-factor authentication is required on this site, so it can't be turned off."
+msgstr "Die Zwei-Faktor-Authentifizierung ist auf dieser Website erforderlich und kann daher nicht ausgeschaltet werden."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:198
+msgid "Two-factor authentication is required on this site. Set it up now, or you will be asked to the next time you log in."
+msgstr "Die Zwei-Faktor-Authentifizierung ist auf dieser Website erforderlich. Richten Sie sie jetzt ein, sonst werden Sie bei der nächsten Anmeldung dazu aufgefordert."
+
+#: pas/plugins/tfa/browser/setup.py:123
+msgid "Two-factor authentication is reset. Log in with the codes from your new authenticator app."
+msgstr "Die Zwei-Faktor-Authentifizierung wurde zurückgesetzt. Melden Sie sich mit den Codes aus Ihrer neuen Authenticator-App an."
+
+#: pas/plugins/tfa/browser/views.py:90
+msgid "Two-step verification"
+msgstr "Bestätigung in zwei Schritten"
+
+#: pas/plugins/tfa/configure.zcml:45
+msgid "Uninstalls the pas.plugins.tfa add-on."
+msgstr "Deinstalliert das Add-on pas.plugins.tfa."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:176
+#: pas/plugins/tfa/browser/views.py:98
+msgid "Verify"
+msgstr "Bestätigen"
+
+#: pas/plugins/tfa/interfaces.py:55
+msgid "Warn users to enable 2FA to improve security after login, if not enabled"
+msgstr "Benutzer nach der Anmeldung auffordern, die 2FA für mehr Sicherheit einzuschalten, wenn sie nicht eingeschaltet ist"
+
+#: pas/plugins/tfa/browser/templates/setup.pt:197
+msgid "With two-factor authentication, you enter a code from an authenticator app on your phone after your password. Someone who knows your password can't log in without your phone."
+msgstr "Mit der Zwei-Faktor-Authentifizierung geben Sie nach Ihrem Passwort einen Code aus einer Authenticator-App auf Ihrem Telefon ein. Wer Ihr Passwort kennt, kann sich ohne Ihr Telefon nicht anmelden."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:36
+msgid "You have ${count} recovery codes left. Making new codes replaces the old ones."
+msgstr "Sie haben noch ${count} Wiederherstellungscodes. Neue Codes ersetzen die alten."
+
+#: pas/plugins/tfa/browser/views.py:142
+msgid "You logged in with a recovery code. You have ${count} left; make new ones on the Two-factor authentication page."
+msgstr "Sie haben sich mit einem Wiederherstellungscode angemeldet. Sie haben noch ${count}; erstellen Sie neue auf der Seite Zwei-Faktor-Authentifizierung."
+
+#: pas/plugins/tfa/browser/templates/setup.pt:131
+msgid "Your current authenticator app keeps working until you enter a valid code from the new one."
+msgstr "Ihre bisherige Authenticator-App funktioniert weiter, bis Sie einen gültigen Code aus der neuen eingeben."
+
+#: pas/plugins/tfa/browser/templates/recovery-codes.pt:5
+msgid "Your recovery codes"
+msgstr "Ihre Wiederherstellungscodes"
+
+#. Default: "Enable two factor authentication for this user."
+#: pas/plugins/tfa/profiles/default/userschema.xml
+msgid "help_two_factor_authentication_enabled"
+msgstr "Zwei-Faktor-Authentifizierung für diesen Benutzer einschalten."
+
+#. Default: "Two Factor Authentication"
+#: pas/plugins/tfa/profiles/default/userschema.xml
+msgid "label_homepage"
+msgstr "Zwei-Faktor-Authentifizierung"
+
+#. Default: "Two Factor Secret"
+#: pas/plugins/tfa/profiles/default/userschema.xml
+msgid "label_two_factor_authentication_secret"
+msgstr "Geheimer Schlüssel für 2FA"
+
+#: pas/plugins/tfa/configure.zcml:36
+msgid "pas.plugins.tfa"
+msgstr ""
+
+#: pas/plugins/tfa/configure.zcml:45
+msgid "pas.plugins.tfa (uninstall)"
+msgstr "pas.plugins.tfa (Deinstallation)"
