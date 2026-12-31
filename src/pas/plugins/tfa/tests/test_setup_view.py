@@ -1,4 +1,4 @@
-from pas.plugins.tfa.account import NEW_SECRET
+from pas.plugins.tfa.constants import NEW_SECRET
 from pas.plugins.tfa.interfaces import ITFASettings
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
@@ -40,6 +40,10 @@ class SetupBase(FunctionalBase):
             member.getProperty("two_factor_authentication_enabled"),
             member.getProperty("two_factor_authentication_secret"),
         )
+
+    def pending(self):
+        """The new secret that waits for its first valid code."""
+        return self._getMember(TEST_USER_NAME).getProperty(NEW_SECRET)
 
     def login(self, browser):
         browser.open(f"{self.portal_url}/login")
@@ -84,10 +88,8 @@ class TestSetupView(SetupBase):
 
         browser.getControl(name="form.buttons.setup").click()
         self.assertIn("data:image/png;base64,", browser.contents)
-        enabled, secret = self.stored()
-        self.assertFalse(enabled)
-        self.assertTrue(secret.startswith("temp-"))
-        secret = secret.removeprefix("temp-")
+        self.assertEqual(self.stored(), (False, ""))
+        secret = self.pending()
         self.assertIn(secret, browser.contents)
 
         # A wrong code doesn't switch 2FA on, and shows the same QR code again.
@@ -95,7 +97,8 @@ class TestSetupView(SetupBase):
         browser.getControl(name="form.buttons.verify").click()
         self.assertIn("The code is not valid.", browser.contents)
         self.assertIn(secret, browser.contents)
-        self.assertEqual(self.stored(), (False, f"temp-{secret}"))
+        self.assertEqual(self.stored(), (False, ""))
+        self.assertEqual(self.pending(), secret)
 
         browser.getControl(name="code").value = pyotp.TOTP(secret).now()
         browser.getControl(name="form.buttons.verify").click()
@@ -231,11 +234,9 @@ class TestRequired(SetupBase):
         self.login(browser)
         self.assertIn("@@tfa-add", browser.url)
 
-        enabled, secret = self.stored()
-        self.assertFalse(enabled)
+        self.assertFalse(self.stored()[0])
         # A secret from before is never reused.
-        self.assertTrue(secret.startswith("temp-"))
-        secret = secret.removeprefix("temp-")
+        secret = self.pending()
         self.assertNotEqual(secret, old_secret)
 
         browser.getControl(name="form.widgets.token").value = pyotp.TOTP(secret).now()
@@ -267,7 +268,8 @@ class TestRequired(SetupBase):
         self.assertEqual(data["action"], "add")
         self.assertNotIn("token", data)
         secret = self._extract_secret(data["qr_code"])
-        self.assertEqual(self.stored(), (False, f"temp-{secret}"))
+        self.assertEqual(self.stored(), (False, ""))
+        self.assertEqual(self.pending(), secret)
 
         response = requests.post(
             f"{self.portal_url}/@login",

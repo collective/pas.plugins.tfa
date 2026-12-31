@@ -1,8 +1,8 @@
 """Setting up, resetting and turning off 2FA for a user; used by the setup
 page and the REST API."""
 
+from .constants import NEW_SECRET
 from .helpers import forget_used_code
-from .helpers import get_or_create_secret
 from .helpers import has_tfa
 from .helpers import is_tfa_required
 from .helpers import validate_token
@@ -13,9 +13,6 @@ from .recovery import use_recovery_code
 from .throttle import reset_failures
 
 import pyotp
-
-# During a reset, the new secret waits here; the current one keeps working.
-NEW_SECRET = "two_factor_authentication_new_secret"
 
 
 def can_turn_off(user):
@@ -49,32 +46,27 @@ def start_setup(user, code=""):
     """Store a new secret and return it; None when 2FA is on and can't be reset,
     or the code for a reset is not valid.
 
-    The secret is used to log in only after ``confirm_setup``. Until then,
-    a user without 2FA has a temporary secret, and a user who resets 2FA
-    keeps logging in with the current one. A reset needs a valid code from
-    the current app, or a recovery code for a lost phone.
+    The new secret replaces one that is not confirmed yet: one shown before,
+    such as at an earlier login, is not trusted. It is used to log in only
+    after ``confirm_setup``; a user who resets 2FA keeps logging in with the
+    current one until then. A reset needs a valid code from the current app,
+    or a recovery code for a lost phone.
     """
     if can_reset(user):
         if not valid_current_code(user, code):
             return None
-        secret = pyotp.random_base32()
-        user.setMemberProperties(mapping={NEW_SECRET: secret})
-        return secret
-    if has_tfa(user):
+    elif has_tfa(user):
         return None
-    return get_or_create_secret(user, overwrite=True, prefix="temp-")
+    secret = pyotp.random_base32()
+    user.setMemberProperties(mapping={NEW_SECRET: secret})
+    return secret
 
 
 def pending_secret(user):
     """The new secret of a setup or reset that is not confirmed yet."""
-    if has_tfa(user):
-        if not can_reset(user):
-            return None
-        return user.getProperty(NEW_SECRET, "") or None
-    stored = user.getProperty("two_factor_authentication_secret", "") or ""
-    if not stored.startswith("temp-"):
+    if has_tfa(user) and not can_reset(user):
         return None
-    return stored.removeprefix("temp-")
+    return user.getProperty(NEW_SECRET, "") or None
 
 
 def confirm_setup(user, code):

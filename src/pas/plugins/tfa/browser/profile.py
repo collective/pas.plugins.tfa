@@ -1,5 +1,5 @@
 from pas.plugins.tfa.account import forget_user
-from pas.plugins.tfa.account import NEW_SECRET
+from pas.plugins.tfa.constants import NEW_SECRET
 from plone import api
 from plone.app.users.browser.userdatapanel import UserDataPanel
 from plone.z3cform.fieldsets.extensible import FormExtender

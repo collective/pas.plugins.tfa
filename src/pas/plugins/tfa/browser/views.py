@@ -2,10 +2,12 @@ from AccessControl.SecurityManagement import newSecurityManager
 from pas.plugins.tfa import _
 from pas.plugins.tfa import logger
 from pas.plugins.tfa import PMF
+from pas.plugins.tfa.account import confirm_setup
+from pas.plugins.tfa.account import pending_secret
 from pas.plugins.tfa.helpers import drop_login_failed_msg
 from pas.plugins.tfa.helpers import get_barcode_image
 from pas.plugins.tfa.helpers import get_domain_name
-from pas.plugins.tfa.helpers import get_or_create_secret
+from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import validate_token
 from pas.plugins.tfa.helpers import validate_user_data
 from pas.plugins.tfa.recovery import count_recovery_codes
@@ -125,15 +127,9 @@ class TokenForm(AutoExtensibleForm, form.Form):
             return
 
         logger.debug("validate token for %s", user)
-        valid_token = validate_token(token, user=user)
-        # self.context.plone_log(valid_token)
-        # self.context.plone_log(token)
-        used_recovery_code = False
-        if not valid_token and self.accept_recovery_codes:
-            valid_token = used_recovery_code = use_recovery_code(user.getId(), token)
+        valid_token, used_recovery_code = self.check_code(user, token)
 
         if valid_token:
-            self.token_accepted(user)
             if data.get("remember") and is_remember_enabled():
                 remember_device(self.request, user)
             self.log_in(user, username)
@@ -166,8 +162,6 @@ class TokenForm(AutoExtensibleForm, form.Form):
                 msg = _("Invalid token or token expired.")
             IStatusMessage(self.request).addStatusMessage(msg, "error")
 
-    # Whether a recovery code is accepted instead of a code from the app.
-    accept_recovery_codes = True
     token_description = _(
         "Enter the code from your authenticator app, or one of your recovery codes."
     )
@@ -183,8 +177,12 @@ class TokenForm(AutoExtensibleForm, form.Form):
         newSecurityManager(self.request, pas.getUserById(user.getId()))
         getMultiAdapter((portal, self.request), name="login")._post_login()
 
-    def token_accepted(self, user):
-        """Called after a valid code, before the user is logged in."""
+    def check_code(self, user, code):
+        """Whether the code is valid, and whether it was a recovery code."""
+        if validate_token(code, user=user):
+            return True, False
+        used = use_recovery_code(user.getId(), code)
+        return used, used
 
     def show_recovery_codes(self, user, next_url):
         """Return True to show the page instead of redirecting to next_url."""
@@ -226,14 +224,13 @@ class TokenFormAdd(TokenForm):
 
     fields = field.Fields(ITokenFormAdd)
 
-    # There are no recovery codes before the setup is complete.
-    accept_recovery_codes = False
     token_description = _("Enter the code from your authenticator app.")
 
-    def token_accepted(self, user):
-        # The first valid code with the new secret completes the setup, also
-        # for a user who logs in for the first time with 2FA required.
-        user.setMemberProperties(mapping={"two_factor_authentication_enabled": True})
+    def check_code(self, user, code):
+        # The first valid code from the new secret completes the setup. There
+        # are no recovery codes before that. A reset is confirmed on the
+        # setup page, not here.
+        return not has_tfa(user) and confirm_setup(user, code), False
 
     def show_recovery_codes(self, user, next_url):
         # Before continuing to the site, the user gets the recovery codes.
@@ -262,16 +259,18 @@ class TokenFormAddView(FormWrapper):
     def barcode(self):
         # Only show the secret to someone who just passed the password step:
         # the login redirect signs the URL for that user.
+        # A user with 2FA has no setup at login: the signed link of their
+        # code step must not show the secret of a reset.
         login = self.request.get("login", "")
         user = api.user.get(username=login) if login else None
-        if user is None or not validate_user_data(self.request, user).result:
+        valid = user is not None and validate_user_data(self.request, user).result
+        secret = pending_secret(user) if valid and not has_tfa(user) else None
+        if secret is None:
             msg = translate(
                 _("This link is invalid or has expired. Please log in again."),
                 context=self.request,
             )
             return f'<p class="alert alert-danger">{html.escape(msg)}</p>'
-
-        secret = get_or_create_secret(user, prefix="temp-")
 
         return f"""<div><img src="data:image/png;base64,{get_barcode_image(
             user.getId(),

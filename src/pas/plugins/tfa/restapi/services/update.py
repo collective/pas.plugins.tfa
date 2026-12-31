@@ -1,5 +1,5 @@
 from pas.plugins.tfa.account import forget_user
-from pas.plugins.tfa.account import NEW_SECRET
+from pas.plugins.tfa.constants import NEW_SECRET
 from pas.plugins.tfa.helpers import has_tfa
 from pas.plugins.tfa.helpers import validate_token
 from pas.plugins.tfa.restapi.services import json_object
