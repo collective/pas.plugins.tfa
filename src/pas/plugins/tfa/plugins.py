@@ -12,41 +12,29 @@ that Plone continues logging in the user normal way.
 """
 
 from . import _
-from . import logger
-from .account import confirm_setup
-from .account import start_setup
-
-# from .helpers import extract_ip_address_from_request
 from .helpers import get_domain_name
-from .helpers import has_tfa
 from .helpers import is_tfa_required
 from .helpers import otpauth_uri
 from .helpers import sign_user_data
-from .helpers import validate_token
-from .helpers import validate_user_data
 from .interfaces import LOCKED_KEY
 from .interfaces import OTP_CHALLENGE_KEY
 from .interfaces import RECOVERY_CODES_KEY
-from .recovery import generate_recovery_codes
-from .recovery import use_recovery_code
+from .login import begin_second_factor
+from .login import complete_second_factor
+from .login import LOCKED
+from .login import SETUP
+from .password import authenticate
 from .remember import is_remember_enabled
 from .remember import is_remembered_device
-from .remember import remember_device
 from .storage import create_trees
-from .throttle import is_locked
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
 from plone import api
 from plone.restapi.deserializer import json_body
 from plone.restapi.exceptions import DeserializationError
-from plone.restapi.pas.plugin import JWTAuthenticationPlugin
 from Products.PageTemplates.PageTemplateFile import PageTemplateFile
 from Products.PluggableAuthService.interfaces.plugins import IAuthenticationPlugin
 from Products.PluggableAuthService.interfaces.plugins import IExtractionPlugin
-from Products.PluggableAuthService.PluggableAuthService import (
-    _SWALLOWABLE_PLUGIN_EXCEPTIONS,
-)
-from Products.PluggableAuthService.PluggableAuthService import reraise
 from Products.PluggableAuthService.plugins.BasePlugin import BasePlugin
 from Products.PluggableAuthService.utils import classImplements
 from urllib.parse import parse_qsl
@@ -70,6 +58,24 @@ def addTwoFactorAutenticationAuthenticatorPlugin(self, id, title="", REQUEST=Non
         REQUEST["RESPONSE"].redirect(
             f"{self.absolute_url()}/manage_main?manage_tabs_message={msg}"
         )
+
+
+def challenge_reply(user, challenge, request):
+    """The reply of ``@login`` after the password step: send ``signature``
+    back with the code; ``qr_code`` is only there for a setup."""
+    return {
+        "type": "totp",
+        "action": "add" if challenge.kind == SETUP else "challenge",
+        "login": user.getId(),
+        "qr_code": (
+            otpauth_uri(user.getId(), get_domain_name(request), challenge.secret)
+            if challenge.kind == SETUP
+            else None
+        ),
+        "signature": sign_user_data(request=request, user=user, url=""),
+        # Whether to offer "Remember this device".
+        "remember_device": is_remember_enabled(),
+    }
 
 
 class TFAPlugin(BasePlugin):
@@ -107,196 +113,105 @@ class TFAPlugin(BasePlugin):
                 return creds
         return {}
 
-    def _code_step(self, user, credentials):
-        """Check the signature of the password step and the code (or a
-        recovery code); complete a setup and remember the device."""
-        # The signature proves that the password step was passed shortly
-        # before: a code alone is not enough to log in.
-        signed = dict(parse_qsl(str(credentials.get("signature", "")).lstrip("?")))
-        if signed.get("login") != user.getUserId():
-            return False
-        if not validate_user_data(request=signed, user=user).result:
-            return False
-        request = self.REQUEST
-        if is_locked(user.getId()):
-            IAnnotations(request)[LOCKED_KEY] = True
-            return False
-        otp = credentials.get("otp")
-        completes_setup = not has_tfa(user)
-        if completes_setup:
-            # The first valid code from the new secret completes the setup.
-            valid = confirm_setup(user, otp)
-        else:
-            valid = validate_token(otp, user=user) or use_recovery_code(
-                user.getId(), otp
-            )
-        if not valid:
-            if is_locked(user.getId()):
-                IAnnotations(request)[LOCKED_KEY] = True
-            return False
-        if completes_setup:
-            # The @login service returns them with the token.
-            IAnnotations(request)[RECOVERY_CODES_KEY] = generate_recovery_codes(
-                user.getId()
-            )
-        if credentials.get("remember") is True and is_remember_enabled():
-            remember_device(request, user)
-        return True
-
     def authenticateCredentials(self, credentials):
         """
-        Place to actually validate the user credentials specified and return a
-        tuple (login, login) on success or (None, None) on failure.
+        Without 2FA for the user, do nothing: the other plugins log in with
+        the password. With 2FA, a correct password starts the code step
+        instead (``_challenge``), and the code step logs in (``_complete``).
 
-        If we find one and two-step verification is not enabled for the
-        account, we consider the authentication passed and log the user in. If
-        two-step verification has been enabled for the account, the first step
-        of authentication is considered to be passed and we go to the next
-        page (having the user and pass remembered), where we check for the
-        token submitted. If the token is valid too, we log the user in.
+        :return: (user id, login) after a valid code step, else None.
         """
         login = credentials.get("login")
         if not login:
             return None
-
-        # if self.is_whitelisted_client():
-        #     return None
-
         user = api.user.get(username=login)
-        logger.debug("Found user: %s", user)
         if not user:
             return None
-
-        two_factor_authentication_enabled = user.getProperty(
-            "two_factor_authentication_enabled", False
-        )
-        logger.debug(
-            "Two-step verification enabled: {}".format(
-                two_factor_authentication_enabled
-            )
-        )
-
         # With 2FA required in the control panel, a user without 2FA goes
         # through the same steps as a user who enabled 2FA but has no secret
         # yet: password, then the QR code and a valid code.
-        setup_required = not two_factor_authentication_enabled and is_tfa_required()
+        if not (
+            user.getProperty("two_factor_authentication_enabled", False)
+            or is_tfa_required()
+        ):
+            return None
 
-        if two_factor_authentication_enabled or setup_required:
-            # if "otp" in credentials:
-            if credentials.get("extractor") == self.getId():
-                # The code step. Whatever fails here, also with an error
-                # (which PAS swallows), the credentials are cleared: a
-                # password sent along must not log the user in through the
-                # next authentication plugin.
-                valid = False
-                try:
-                    valid = self._code_step(user, credentials)
-                finally:
-                    if not valid:
-                        credentials.clear()
-                return (user.getId(), login) if valid else None
+        if credentials.get("extractor") == self.getId():
+            # The code step. Whatever fails here, also with an error
+            # (which PAS swallows), the credentials are cleared: a password
+            # sent along must not log the user in through the next
+            # authentication plugin.
+            valid = False
+            try:
+                valid = self._complete(user, credentials)
+            finally:
+                if not valid:
+                    credentials.clear()
+            return (user.getId(), login) if valid else None
 
-            # First see, if the password is correct.
-            # We do this by allowing all IAuthenticationPlugin plugins to
-            # authenticate the credentials, and pick the first one that is
-            # successful.
-            pas_plugins = self._getPAS().plugins
-            auth_plugins = pas_plugins.listPlugins(IAuthenticationPlugin)
-            authorized = None
-            for plugid, authplugin in auth_plugins:
-                logger.debug("auth_plugin: %s %s ", plugid, authplugin)
-                if plugid == self.getId():
-                    # Avoid infinite recursion
-                    continue
-                if (
-                    isinstance(authplugin, JWTAuthenticationPlugin)
-                    and "token" not in credentials
-                ):
-                    continue
-
-                # credentials.get("extractor")
-                # TODO: if jwt extractor and token in credentials verify token
-
-                try:
-                    authorized = authplugin.authenticateCredentials(credentials)
-                except _SWALLOWABLE_PLUGIN_EXCEPTIONS:
-                    reraise(authplugin)
-                    msg = f"AuthenticationPlugin {plugid} error"
-                    logger.warning(msg, exc_info=True)
-                    continue
-
-                if authorized is not None:
-                    # An auth plugin successfully authenticated the user
-                    break
-
-            if authorized is None:
-                # No auth plugin was able to authenticate the user
-                return None
-
-            # Consume the credentials after we verified the credentials above.
-            # We need to do this to prevent later IAuthenticationPlugins
-            # from authenticating the user before we verified the token.
-            # This does produce a "Login failed" status message though that
-            # we need to remove in the token validation view
-
-            # TODO: if the token cannot be created/sent, should the authentication
-            # fail (you delete the data in credentials) or should it go
-            # correctly (you move these two lines into the if) ?
-
-            request = self.REQUEST
-
-            # TODO: if request is restapi @login
-            # if request.getHeader("Accept") == "application/json":
-            if credentials.get("extractor") == "jwt" and "token" in credentials:
-                logger.debug("JWT extractor found %s", sorted(credentials))
-                return
-
-            if is_remembered_device(request, user):
-                # The code step is skipped on a remembered device: leave the
-                # credentials to the other plugins, as without 2FA.
-                return None
-
-            credentials.clear()
-
-            annotations = IAnnotations(request)
-            if annotations.get(OTP_CHALLENGE_KEY):
-                # PAS can authenticate more than once in a request: make one
-                # challenge, with at most one new secret.
-                return None
-            setup = not has_tfa(user)
-            if setup:
-                # A new secret for each password step: one shown before is
-                # not trusted. It is confirmed by the first valid code.
-                secret = start_setup(user)
-            challenge = {
-                "type": "totp",
-                "action": "add" if setup else "challenge",
-                "login": user.getId(),
-                "signature": sign_user_data(request=request, user=user, url=""),
-            }
-            if setup:
-                challenge["qr_code"] = otpauth_uri(
-                    user.getId(), get_domain_name(request), secret
-                )
-            annotations[OTP_CHALLENGE_KEY] = challenge
-
-            if request.getHeader("Accept") != "application/json":
-                # Classic UI: the code step is a page of its own.
-                if setup:
-                    signed_url = sign_user_data(
-                        request=request, user=user, url="@@tfa-add"
-                    )
-                    message = _("Set up two-factor authentication to log in.")
-                else:
-                    signed_url = sign_user_data(request=request, user=user, url="@@tfa")
-                    message = _("Enter the code from your authenticator app to log in.")
-                came_from = request.get("came_from", "")
-                if came_from:
-                    signed_url = f"{signed_url}&next_url={quote(came_from)}"
-
-                api.portal.show_message(message, request, type="info")
-                request["RESPONSE"].redirect(signed_url, lock=1)
+        if not self._password_ok(credentials):
+            return None
+        request = self.REQUEST
+        if credentials.get("extractor") == "jwt" and "token" in credentials:
+            # A JWT token, not a password: the JWT plugin logs in.
+            return None
+        if is_remembered_device(request, user):
+            # The code step is skipped on a remembered device: leave the
+            # credentials to the other plugins, as without 2FA.
+            return None
+        # The other plugins must not log the user in before the code step.
+        # Plone shows "Login failed" for that; the code page drops it.
+        credentials.clear()
+        self._challenge(user, request)
         return None
+
+    def _complete(self, user, credentials):
+        """The code step of ``@login``: True when it passed."""
+        signed = dict(parse_qsl(str(credentials.get("signature", "")).lstrip("?")))
+        outcome = complete_second_factor(
+            user,
+            signed,
+            credentials.get("otp"),
+            remember=credentials.get("remember"),
+            request=self.REQUEST,
+        )
+        annotations = IAnnotations(self.REQUEST)
+        if outcome.error == LOCKED:
+            annotations[LOCKED_KEY] = True
+        if outcome.recovery_codes:
+            # The @login service returns them with the token.
+            annotations[RECOVERY_CODES_KEY] = outcome.recovery_codes
+        return outcome.ok
+
+    def _password_ok(self, credentials):
+        """Whether one of the other authentication plugins accepts the
+        credentials (the password)."""
+        return authenticate(self._getPAS(), credentials) is not None
+
+    def _challenge(self, user, request):
+        """Start the code step, once per request: PAS can authenticate more
+        than once in a request, and a setup makes a new secret."""
+        annotations = IAnnotations(request)
+        if annotations.get(OTP_CHALLENGE_KEY):
+            return
+        challenge = begin_second_factor(user)
+        annotations[OTP_CHALLENGE_KEY] = challenge_reply(user, challenge, request)
+        if request.getHeader("Accept") != "application/json":
+            self._challenge_classic(user, challenge, request)
+
+    def _challenge_classic(self, user, challenge, request):
+        """Classic UI: redirect to the page of the code step."""
+        if challenge.kind == SETUP:
+            url = sign_user_data(request=request, user=user, url="@@tfa-add")
+            message = _("Set up two-factor authentication to log in.")
+        else:
+            url = sign_user_data(request=request, user=user, url="@@tfa")
+            message = _("Enter the code from your authenticator app to log in.")
+        came_from = request.get("came_from", "")
+        if came_from:
+            url = f"{url}&next_url={quote(came_from)}"
+        api.portal.show_message(message, request, type="info")
+        request["RESPONSE"].redirect(url, lock=1)
 
     # def create_and_deliver_token(self, user):
     #     """_summary_

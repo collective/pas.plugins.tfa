@@ -1,0 +1,1 @@
+The second factor of a login is in one module, `login.py`: `begin_second_factor` after the password, `complete_second_factor` for the code step. The PAS plugin, `@login` and the Classic UI code pages only turn the result into a response, and the plugin and passkeys share one password check (`password.py`). @jladage

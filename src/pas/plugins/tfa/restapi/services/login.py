@@ -1,7 +1,6 @@
 from pas.plugins.tfa.interfaces import LOCKED_KEY
 from pas.plugins.tfa.interfaces import OTP_CHALLENGE_KEY
 from pas.plugins.tfa.interfaces import RECOVERY_CODES_KEY
-from pas.plugins.tfa.remember import is_remember_enabled
 from pas.plugins.tfa.restapi.services import json_object
 from pas.plugins.tfa.throttle import LOCK_TIME
 from plone import api
@@ -14,18 +13,11 @@ class Login(BaseLogin):
     def reply(self):
         data = json_object(self.request)
         annotations = IAnnotations(self.request)
-        otp_challenge = annotations.get(OTP_CHALLENGE_KEY)
-        if otp_challenge:
-            return {
-                "action": otp_challenge.get("action", "challenge"),
-                "type": otp_challenge.get("type"),
-                "login": otp_challenge.get("login"),
-                "qr_code": otp_challenge.get("qr_code"),
-                # Send this back with the code, to prove the password step.
-                "signature": otp_challenge.get("signature"),
-                # Whether to offer "Remember this device".
-                "remember_device": is_remember_enabled(),
-            }
+        challenge = annotations.get(OTP_CHALLENGE_KEY)
+        if challenge:
+            # The password step passed: the code step comes next (see
+            # ``plugins.challenge_reply``).
+            return challenge
         if "otp" not in data:
             return super().reply()
         if not api.user.is_anonymous():

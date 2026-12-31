@@ -114,3 +114,33 @@ class ServiceEndpointLoginFunctionalTest(FunctionalBase):
             allow_redirects=False,
         )
         self.assertNotEqual(200, response.status_code)
+
+    def test_challenge_keys(self):
+        # Volto reads these keys (volto-mfa Login.jsx): keep them exactly.
+        import pyotp
+        import requests
+
+        keys = {"type", "action", "login", "qr_code", "signature", "remember_device"}
+        member = self._getMember(TEST_USER_NAME)
+        member.setMemberProperties(mapping={"two_factor_authentication_enabled": True})
+        transaction.commit()
+        for action in ("add", "challenge"):
+            response = requests.post(
+                f"{self.portal.absolute_url()}/@login",
+                headers={"Accept": "application/json"},
+                json={"login": TEST_USER_NAME, "password": TEST_USER_PASSWORD},
+            )
+            transaction.commit()
+            data = response.json()
+            self.assertEqual(set(data), keys)
+            self.assertEqual(data["action"], action)
+            self.assertEqual(data["remember_device"], False)
+            if action == "add":
+                self.assertTrue(data["qr_code"].startswith("otpauth://"))
+                # Set up 2FA, so the next password step asks for a code.
+                member.setMemberProperties(
+                    mapping={"two_factor_authentication_secret": pyotp.random_base32()}
+                )
+                transaction.commit()
+            else:
+                self.assertIsNone(data["qr_code"])

@@ -10,15 +10,13 @@ Challenges are not stored until they are used: the browser gets the challenge
 with an expiry time, signed with the keyring secret, and sends it back.
 """
 
-from .constants import PLUGIN_ID
+from .password import authenticate as authenticate_password
 from .storage import get_tree
 from .storage import PASSKEY_USERS
 from .storage import PASSKEYS
 from .storage import USED_CHALLENGES
 from plone import api
 from plone.keyring.interfaces import IKeyManager
-from plone.restapi.pas.plugin import JWTAuthenticationPlugin
-from Products.PluggableAuthService.interfaces.plugins import IAuthenticationPlugin
 from urllib.parse import urlparse
 from webauthn.helpers import base64url_to_bytes
 from webauthn.helpers import bytes_to_base64url
@@ -191,15 +189,8 @@ def check_password(user, password):
         return False
     pas = api.portal.get_tool("acl_users")
     credentials = {"login": user.getUserName(), "password": password}
-    for plugin_id, authenticator in pas.plugins.listPlugins(IAuthenticationPlugin):
-        if plugin_id == PLUGIN_ID:
-            continue
-        if isinstance(authenticator, JWTAuthenticationPlugin):
-            continue
-        result = authenticator.authenticateCredentials(dict(credentials))
-        if result is not None and result[0] == user.getId():
-            return True
-    return False
+    result = authenticate_password(pas, credentials)
+    return result is not None and result[0] == user.getId()
 
 
 def registration_options(user):
