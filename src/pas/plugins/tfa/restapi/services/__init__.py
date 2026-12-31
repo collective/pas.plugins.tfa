@@ -2,6 +2,7 @@ from AccessControl.SecurityManagement import newSecurityManager
 from plone import api
 from plone.restapi.deserializer import json_body
 from plone.restapi.exceptions import DeserializationError
+from plone.restapi.pas.plugin import JWTAuthenticationPlugin
 from Products.PluggableAuthService.interfaces.plugins import IAuthenticationPlugin
 from zExceptions import BadRequest
 from zope.component import getMultiAdapter
@@ -26,7 +27,7 @@ def log_in(context, request, user_id):
     pas = api.portal.get_tool("acl_users")
     jwt_plugin = None
     for _id, plugin in pas.plugins.listPlugins(IAuthenticationPlugin):
-        if plugin.meta_type == "JWT Authentication Plugin":
+        if isinstance(plugin, JWTAuthenticationPlugin):
             jwt_plugin = plugin
             break
     if jwt_plugin is None:

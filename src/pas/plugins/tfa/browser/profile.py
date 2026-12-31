@@ -1,4 +1,6 @@
 from pas.plugins.tfa.account import remove_tfa
+from pas.plugins.tfa.properties import ENABLED
+from pas.plugins.tfa.properties import SECRET
 from plone import api
 from plone.app.users.browser.userdatapanel import UserDataPanel
 from plone.z3cform.fieldsets.extensible import FormExtender
@@ -13,10 +15,10 @@ class UserDataPanelExtender(FormExtender):
     """
 
     def update(self):
-        self.remove("two_factor_authentication_secret")
+        self.remove(SECRET)
         userid = self.request.form.get("userid")
         if not userid or userid == api.user.get_current().getId():
-            self.remove("two_factor_authentication_enabled")
+            self.remove(ENABLED)
 
 
 def reset_secret_when_disabled(event):
@@ -25,5 +27,5 @@ def reset_secret_when_disabled(event):
     form = event.context
     if not isinstance(form, UserDataPanel):
         return
-    if event.data.get("two_factor_authentication_enabled", True) is False:
+    if event.data.get(ENABLED, True) is False:
         remove_tfa(form.member)

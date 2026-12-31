@@ -1,4 +1,4 @@
-from pas.plugins.tfa.constants import NEW_SECRET
+from pas.plugins.tfa.properties import NEW_SECRET
 from pas.plugins.tfa.tests.base import FunctionalBase
 from plone.app.testing import setRoles
 from plone.app.testing import TEST_USER_ID

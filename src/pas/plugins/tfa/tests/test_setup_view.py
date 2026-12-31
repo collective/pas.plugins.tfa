@@ -1,5 +1,5 @@
-from pas.plugins.tfa.constants import NEW_SECRET
 from pas.plugins.tfa.interfaces import ITFASettings
+from pas.plugins.tfa.properties import NEW_SECRET
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
 from pas.plugins.tfa.setuphandlers import PLUGIN_ID

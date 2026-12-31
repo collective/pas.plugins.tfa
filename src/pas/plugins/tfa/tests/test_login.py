@@ -1,5 +1,3 @@
-from pas.plugins.tfa.constants import NEW_SECRET
-from pas.plugins.tfa.helpers import sign_user_data
 from pas.plugins.tfa.interfaces import ITFASettings
 from pas.plugins.tfa.login import begin_second_factor
 from pas.plugins.tfa.login import CODE
@@ -8,8 +6,10 @@ from pas.plugins.tfa.login import INVALID_CODE
 from pas.plugins.tfa.login import INVALID_LINK
 from pas.plugins.tfa.login import LOCKED
 from pas.plugins.tfa.login import SETUP
+from pas.plugins.tfa.properties import NEW_SECRET
 from pas.plugins.tfa.recovery import generate_recovery_codes
 from pas.plugins.tfa.remember import COOKIE_NAME
+from pas.plugins.tfa.signing import sign_user_data
 from pas.plugins.tfa.testing import PAS_PLUGINS_OTP_INTEGRATION_TESTING
 from pas.plugins.tfa.throttle import MAX_FAILURES
 from plone import api

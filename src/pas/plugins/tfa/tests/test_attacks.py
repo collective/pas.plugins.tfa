@@ -1,6 +1,5 @@
 """Attacks on the login steps and malformed input: each must fail cleanly."""
 
-from pas.plugins.tfa.helpers import otpauth_uri
 from pas.plugins.tfa.interfaces import ITFASettings
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
@@ -10,6 +9,7 @@ from pas.plugins.tfa.tests.test_setup_view import SetupBase
 from pas.plugins.tfa.throttle import LOCK_TIME
 from pas.plugins.tfa.throttle import MAX_FAILURES
 from pas.plugins.tfa.throttle import reset_failures
+from pas.plugins.tfa.totp import provisioning_uri
 from plone import api
 from plone.app.testing import SITE_OWNER_NAME
 from plone.app.testing import SITE_OWNER_PASSWORD
@@ -394,7 +394,7 @@ class TestOtpauthUri(unittest.TestCase):
 
     def test_values_encoded(self):
         # A user id with URL syntax must not add or change parameters.
-        uri = otpauth_uri("a b&issuer=evil", "example.org", "JBSWY3DPEHPK3PXP")
+        uri = provisioning_uri("a b&issuer=evil", "example.org", "JBSWY3DPEHPK3PXP")
         query = parse_qs(urlparse(uri).query)
         self.assertEqual(query["issuer"], ["example.org"])
         self.assertEqual(query["secret"], ["JBSWY3DPEHPK3PXP"])

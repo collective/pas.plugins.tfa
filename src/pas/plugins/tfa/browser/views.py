@@ -3,20 +3,19 @@ from pas.plugins.tfa import _
 from pas.plugins.tfa import logger
 from pas.plugins.tfa import PMF
 from pas.plugins.tfa.account import pending_secret
-from pas.plugins.tfa.helpers import drop_login_failed_msg
-from pas.plugins.tfa.helpers import get_barcode_image
-from pas.plugins.tfa.helpers import get_domain_name
-from pas.plugins.tfa.helpers import has_tfa
-from pas.plugins.tfa.helpers import validate_user_data
 from pas.plugins.tfa.login import CODE
 from pas.plugins.tfa.login import complete_second_factor
 from pas.plugins.tfa.login import INVALID_LINK
 from pas.plugins.tfa.login import LOCKED
 from pas.plugins.tfa.login import Outcome
 from pas.plugins.tfa.login import SETUP
+from pas.plugins.tfa.policy import is_remember_enabled
+from pas.plugins.tfa.properties import has_tfa
 from pas.plugins.tfa.recovery import count_recovery_codes
-from pas.plugins.tfa.remember import is_remember_enabled
+from pas.plugins.tfa.signing import validate_user_data
 from pas.plugins.tfa.throttle import LOCK_TIME
+from pas.plugins.tfa.totp import get_barcode_image
+from pas.plugins.tfa.totp import get_domain_name
 from plone import api
 from plone.autoform.form import AutoExtensibleForm
 from plone.supermodel import model
@@ -33,6 +32,32 @@ from zope.schema import Bool
 from zope.schema import TextLine
 
 import html
+
+
+def drop_login_failed_msg(request):
+    """
+    Drop an eventual "Login failed..." status message from the request,
+    but keep all other messages by re-adding them.
+
+    Because what ends up in the request is the message translated in the
+    user's language, we have to first translate the "Login failed" message
+    using the same request(i.e. language), and then filter out the status
+    message based on that.
+
+    :param ZPublisher.HTTPRequest request:
+    """
+    login_failed = (
+        "Login failed. Both login name and password are case "
+        "sensitive, check that caps lock is not enabled."
+    )
+    login_failed_translated = translate(login_failed, domain="plone", context=request)
+    status_messages = IStatusMessage(request)
+    msgs = status_messages.show()
+    for msg in msgs:
+        if msg.message == login_failed_translated:
+            # Drop the "Login failed" message
+            continue
+        status_messages.add(msg.message, msg.type)
 
 
 class ITokenForm(model.Schema):
@@ -242,6 +267,6 @@ class TokenFormAddView(FormWrapper):
 
         return f"""<div><img src="data:image/png;base64,{get_barcode_image(
             user.getId(),
-            get_domain_name(self.request),
+            get_domain_name(),
             secret,
         )}" alt="QR Code" /></div>"""

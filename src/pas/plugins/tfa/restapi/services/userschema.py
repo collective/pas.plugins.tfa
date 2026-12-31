@@ -1,6 +1,6 @@
 from AccessControl import getSecurityManager
-from pas.plugins.tfa.restapi.services.update import SECRETS
-from pas.plugins.tfa.restapi.services.update import TFA_PROPERTIES
+from pas.plugins.tfa.properties import PROPERTIES
+from pas.plugins.tfa.properties import SECRETS
 from plone.restapi.permissions import PloneManageUsers
 from plone.restapi.services.userschema.user import UserSchemaGet as UserSchemaGetBase
 
@@ -17,7 +17,7 @@ class UserSchemaGet(UserSchemaGetBase):
         if getSecurityManager().checkPermission(PloneManageUsers, self.context):
             hidden = SECRETS
         else:
-            hidden = TFA_PROPERTIES
+            hidden = PROPERTIES
         for name in hidden:
             result["properties"].pop(name, None)
             if name in result.get("required", []):

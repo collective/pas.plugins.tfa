@@ -5,10 +5,10 @@ messages ("Welcome! You are now logged in.") and removes the cookie. A status
 message can't be used for this: it can't hold the link to the setup page.
 """
 
-from pas.plugins.tfa.helpers import has_tfa
-from pas.plugins.tfa.helpers import is_tfa_required
 from pas.plugins.tfa.interfaces import IPasPluginsOtpLayer
-from pas.plugins.tfa.interfaces import ITFASettings
+from pas.plugins.tfa.policy import is_tfa_required
+from pas.plugins.tfa.policy import warn_without_tfa
+from pas.plugins.tfa.properties import has_tfa
 from plone import api
 from plone.app.layout.viewlets.common import ViewletBase
 from Products.Five.browser.pagetemplatefile import ViewPageTemplateFile
@@ -18,10 +18,7 @@ COOKIE_NAME = "__tfa_warn"
 
 
 def should_warn(user):
-    enabled = api.portal.get_registry_record(
-        "warn_without_tfa", interface=ITFASettings, default=False
-    )
-    return bool(enabled) and not is_tfa_required() and not has_tfa(user)
+    return warn_without_tfa() and not is_tfa_required() and not has_tfa(user)
 
 
 def warn_after_login(event):

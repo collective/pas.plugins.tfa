@@ -13,7 +13,7 @@ from plone import api
 RECOVERY_CODES = "_recovery_codes"
 # user id -> (wrong codes in a row, time of the last one); see throttle.py
 FAILED_CODES = "_failed_codes"
-# user id -> (fingerprint of the secret, last used time step); see helpers.py
+# user id -> (fingerprint of the secret, last used time step); see totp.py
 USED_TIMECODES = "_used_timecodes"
 # credential id -> the passkey; see passkeys.py
 PASSKEYS = "_passkeys"

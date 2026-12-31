@@ -6,10 +6,10 @@ weekly; the last 5 keys are accepted. A new or removed secret
 (2FA set up again, turned off or reset) makes old cookies invalid.
 """
 
-from .helpers import has_tfa
-from .interfaces import ITFASettings
+from .policy import is_remember_enabled
+from .properties import has_tfa
+from .properties import secret
 from email.utils import formatdate
-from plone import api
 from plone.keyring.interfaces import IKeyManager
 from zope.component import getUtility
 
@@ -22,18 +22,10 @@ COOKIE_NAME = "__tfa_remember"
 LIFETIME = 30 * 24 * 60 * 60
 
 
-def is_remember_enabled():
-    return bool(
-        api.portal.get_registry_record(
-            "remember_device", interface=ITFASettings, default=False
-        )
-    )
-
-
 def _signature(user, user_id_b64, expires, system_secret=None):
     if system_secret is None:
         system_secret = getUtility(IKeyManager).secret()
-    key = system_secret + user.getProperty("two_factor_authentication_secret")
+    key = system_secret + secret(user)
     return hmac.new(
         key.encode(), f"{user_id_b64}.{expires}".encode(), hashlib.sha256
     ).hexdigest()
