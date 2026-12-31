@@ -1,14 +1,14 @@
-"""
-The idea of this PAS plugin is quite simple. It should check the user profile
-for the user being logged in and if user has enabled two-step verification for
-his account (``two_factor_authentication_enabled`` is set to True), then
-redirect him further to a another page, where he would enter his 2FA token,
-after successful validation of which the user would be
-definitely logged in.
+"""The PAS plugin of the second factor.
 
-If user has not enabled the two-step verification for his account
-(``two_factor_authentication_enabled`` is set to False), then do nothing so
-that Plone continues logging in the user normal way.
+For a user with 2FA, or for every user when the control panel requires it,
+a correct password is not enough. ``authenticateCredentials`` then starts
+the code step instead of logging in: Classic UI is redirected to the signed
+code page (``@@tfa``, or ``@@tfa-add`` for a setup), and ``@login`` replies
+with the challenge (``challenge_reply``). The code step logs in. The rules
+of both steps are in ``login.py``.
+
+For other users the plugin does nothing, and Plone logs in with the
+password as usual.
 """
 
 from . import _
@@ -91,18 +91,6 @@ class TFAPlugin(BasePlugin):
         self._setId(id)
         self.title = title
         create_trees(self)
-
-    # def is_whitelisted_client(self):
-    #     # TODO: spostare nei registry o nelle properties del plugin
-    #     settings = {
-    #         "whitelist": ["10.0.", "10.1."],
-    #     }
-    #     ip = extract_ip_address_from_request(self.REQUEST)
-    #     logger.debug("ip detected %s", ip)
-    #     for prefix in settings["whitelist"]:
-    #         if ip.startswith(prefix):
-    #             return True
-    #     return False
 
     def extractCredentials(self, request):
         try:
@@ -210,34 +198,6 @@ class TFAPlugin(BasePlugin):
             url = f"{url}&next_url={quote(came_from)}"
         api.portal.show_message(message, request, type="info")
         request["RESPONSE"].redirect(url, lock=1)
-
-    # def create_and_deliver_token(self, user):
-    #     """_summary_
-
-    #     Args:
-    #         user (_type_): _description_
-    #         token (_type_): _description_
-
-    #     Raise:
-    #         ....
-
-    #     Returns:
-    #         _type_: _description_
-    #     """
-    #     # TODO: creare e spedire il token via sms all'utente. usando un adapter
-    #     # TODO: opzione a: si crea una form intermedia dove l'utente sceglie la modalità di
-    #     # token preferita (sms, voicecall, app, ...), se di modalità disponibili ce n'è solo una
-    #     # la pagian intermedia viene saltata
-    #     # TODO: opzione b: la scelta dell'utente è salvata sul suo profilo
-    #     user_secret = get_or_create_secret(user)
-    #     logger.debug("User secret: %s", user_secret)
-    #     # TODO: per gli SMS mettiamo 10 minuti di validità, si potrebbe eventualmente anche pensare
-    #     # di usare HOTP al posto di TOTP
-    #     # TODO: riportare in uno statusmessage l'informazione che il token è stato spedito
-    #     # al numero di cellulare via sms indicando le ultime cifre del numero
-    #     token = pyotp.TOTP(user_secret, interval=10 * 60).now()
-    #     logger.debug("Deliver token: %s to user: %s", token, user)
-    #     return True
 
 
 classImplements(TFAPlugin, IAuthenticationPlugin, IExtractionPlugin)
