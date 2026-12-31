@@ -2,20 +2,20 @@ from AccessControl.SecurityManagement import newSecurityManager
 from pas.plugins.tfa import _
 from pas.plugins.tfa import logger
 from pas.plugins.tfa import PMF
-from pas.plugins.tfa.account import confirm_setup
 from pas.plugins.tfa.account import pending_secret
 from pas.plugins.tfa.helpers import drop_login_failed_msg
 from pas.plugins.tfa.helpers import get_barcode_image
 from pas.plugins.tfa.helpers import get_domain_name
 from pas.plugins.tfa.helpers import has_tfa
-from pas.plugins.tfa.helpers import validate_token
 from pas.plugins.tfa.helpers import validate_user_data
+from pas.plugins.tfa.login import CODE
+from pas.plugins.tfa.login import complete_second_factor
+from pas.plugins.tfa.login import INVALID_LINK
+from pas.plugins.tfa.login import LOCKED
+from pas.plugins.tfa.login import Outcome
+from pas.plugins.tfa.login import SETUP
 from pas.plugins.tfa.recovery import count_recovery_codes
-from pas.plugins.tfa.recovery import generate_recovery_codes
-from pas.plugins.tfa.recovery import use_recovery_code
 from pas.plugins.tfa.remember import is_remember_enabled
-from pas.plugins.tfa.remember import remember_device
-from pas.plugins.tfa.throttle import is_locked
 from pas.plugins.tfa.throttle import LOCK_TIME
 from plone import api
 from plone.autoform.form import AutoExtensibleForm
@@ -84,76 +84,34 @@ class TokenForm(AutoExtensibleForm, form.Form):
 
     @button.buttonAndHandler(_("Verify"))
     def handleSubmit(self, action):
-        """
-        Here we should check couple of things:
-
-        - If the token provided is valid.
-        - If the signature contains the user data needed (username and hash
-          made of his data are valid).
-
-        If all is well and valid, we sudo login the user given.
-        """
+        """Check the code step (``login.complete_second_factor``) and log
+        the user in, or show why not."""
         data, errors = self.extractData()
         if errors:
             return False
 
-        token = data.get("token", "")
-
         username = self.request.get("login", "")
         user = api.user.get(username=username) if isinstance(username, str) else None
-        if user is None:
-            # Only after the password step, with its signed link.
-            IStatusMessage(self.request).addStatusMessage(
-                _("This link is invalid or has expired. Log in again."), "error"
+        if user is not None and has_tfa(user) == (self.kind == SETUP):
+            # The page of a setup is not for a user with 2FA, and the other
+            # way round.
+            user = None
+        outcome = (
+            complete_second_factor(
+                user,
+                self.request,
+                data.get("token", ""),
+                remember=data.get("remember"),
+                request=self.request,
             )
-            return
-
-        # Validating the signed request data. If invalid (likely tampered
-        # with or expired), generate an appropriate error message.
-        user_data_validation_result = validate_user_data(
-            request=self.request, user=user
+            if user is not None
+            else Outcome(False, INVALID_LINK)
         )
-
-        if not user_data_validation_result.result:
-            # TODO: se c'è il rendering e non un redirect, lo status message viene perso
-            IStatusMessage(self.request).addStatusMessage(
-                _(
-                    "Invalid data. Details: {}".format(
-                        " ".join(user_data_validation_result.reason)
-                    )
-                ),
-                "error",
-            )
-            return
-
-        logger.debug("validate token for %s", user)
-        valid_token, used_recovery_code = self.check_code(user, token)
-
-        if valid_token:
-            if data.get("remember") and is_remember_enabled():
-                remember_device(self.request, user)
-            self.log_in(user, username)
-            msg = PMF("Welcome! You are now logged in.")
-            IStatusMessage(self.request).addStatusMessage(msg, "info")
-            if used_recovery_code:
-                msg = _(
-                    "You logged in with a recovery code. You have ${count} "
-                    "left; make new ones on the Two-factor authentication page.",
-                    mapping={"count": count_recovery_codes(user.getId())},
-                )
-                IStatusMessage(self.request).addStatusMessage(msg, "warning")
-            context_url = self.context.absolute_url()
-            redirect_url = self.request.get("next_url", context_url)
-            portal_url = api.portal.get_tool("portal_url")
-            if not isinstance(redirect_url, str) or not portal_url.isURLInPortal(
-                redirect_url
-            ):
-                redirect_url = context_url
-            if self.show_recovery_codes(user, redirect_url):
-                return
-            self.request.response.redirect(redirect_url)
-        else:
-            if is_locked(user.getId()):
+        if not outcome.ok:
+            if outcome.error == INVALID_LINK:
+                # Only after the password step, with its signed link.
+                msg = _("This link is invalid or has expired. Log in again.")
+            elif outcome.error == LOCKED:
                 msg = _(
                     "Too many wrong codes. Try again in ${minutes} minutes.",
                     mapping={"minutes": LOCK_TIME // 60},
@@ -161,7 +119,39 @@ class TokenForm(AutoExtensibleForm, form.Form):
             else:
                 msg = _("Invalid token or token expired.")
             IStatusMessage(self.request).addStatusMessage(msg, "error")
+            return
 
+        self.log_in(user, username)
+        IStatusMessage(self.request).addStatusMessage(
+            PMF("Welcome! You are now logged in."), "info"
+        )
+        if outcome.used_recovery:
+            msg = _(
+                "You logged in with a recovery code. You have ${count} "
+                "left; make new ones on the Two-factor authentication page.",
+                mapping={"count": count_recovery_codes(user.getId())},
+            )
+            IStatusMessage(self.request).addStatusMessage(msg, "warning")
+        context_url = self.context.absolute_url()
+        redirect_url = self.request.get("next_url", context_url)
+        portal_url = api.portal.get_tool("portal_url")
+        if not isinstance(redirect_url, str) or not portal_url.isURLInPortal(
+            redirect_url
+        ):
+            redirect_url = context_url
+        if outcome.recovery_codes:
+            # 2FA was just set up: before continuing to the site, the user
+            # gets the recovery codes.
+            navroot = api.portal.get_navigation_root(self.context)
+            view = getMultiAdapter((navroot, self.request), name="tfa-recovery-codes")
+            self.recovery_codes = view.render(
+                outcome.recovery_codes, next_url=redirect_url
+            )
+            return
+        self.request.response.redirect(redirect_url)
+
+    # The code step of a user with 2FA (CODE), or of a setup (SETUP).
+    kind = CODE
     token_description = _(
         "Enter the code from your authenticator app, or one of your recovery codes."
     )
@@ -176,17 +166,6 @@ class TokenForm(AutoExtensibleForm, form.Form):
         pas.session._setupSession(login, self.request.response)
         newSecurityManager(self.request, pas.getUserById(user.getId()))
         getMultiAdapter((portal, self.request), name="login")._post_login()
-
-    def check_code(self, user, code):
-        """Whether the code is valid, and whether it was a recovery code."""
-        if validate_token(code, user=user):
-            return True, False
-        used = use_recovery_code(user.getId(), code)
-        return used, used
-
-    def show_recovery_codes(self, user, next_url):
-        """Return True to show the page instead of redirecting to next_url."""
-        return False
 
     def updateFields(self, *args, **kwargs):
         """
@@ -224,21 +203,10 @@ class TokenFormAdd(TokenForm):
 
     fields = field.Fields(ITokenFormAdd)
 
+    # There are no recovery codes before the setup is complete. A reset is
+    # confirmed on the setup page, not here.
+    kind = SETUP
     token_description = _("Enter the code from your authenticator app.")
-
-    def check_code(self, user, code):
-        # The first valid code from the new secret completes the setup. There
-        # are no recovery codes before that. A reset is confirmed on the
-        # setup page, not here.
-        return not has_tfa(user) and confirm_setup(user, code), False
-
-    def show_recovery_codes(self, user, next_url):
-        # Before continuing to the site, the user gets the recovery codes.
-        codes = generate_recovery_codes(user.getId())
-        navroot = api.portal.get_navigation_root(self.context)
-        view = getMultiAdapter((navroot, self.request), name="tfa-recovery-codes")
-        self.recovery_codes = view.render(codes, next_url=next_url)
-        return True
 
     def updateFields(self, *args, **kwargs):
         super().updateFields(*args, **kwargs)
