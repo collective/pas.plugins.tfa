@@ -18,4 +18,12 @@
         />
   </genericsetup:upgradeSteps>
 
+  <genericsetup:upgradeStep
+      title="Move new secrets out of the confirmed secret"
+      profile="pas.plugins.tfa:default"
+      source="1001"
+      destination="1002"
+      handler=".move_temporary_secrets"
+      />
+
 </configure>

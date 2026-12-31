@@ -1,0 +1,1 @@
+The QR code page of a setup at login no longer shows the secret of a user who has 2FA already. With only the password, the signed link of the code step could be opened as the QR code page, which showed the confirmed secret. @jladage
