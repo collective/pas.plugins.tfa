@@ -1,7 +1,8 @@
 """Upgrade steps of the default profile."""
 
-from pas.plugins.tfa.constants import NEW_SECRET
 from pas.plugins.tfa.constants import PLUGIN_ID
+from pas.plugins.tfa.properties import NEW_SECRET
+from pas.plugins.tfa.properties import SECRET
 from pas.plugins.tfa.setuphandlers import stored_member_properties
 from pas.plugins.tfa.storage import create_trees
 from pas.plugins.tfa.storage import USED_CHALLENGES
@@ -38,11 +39,11 @@ def move_temporary_secrets(context):
     pas = api.portal.get_tool("acl_users")
     count = 0
     for storage, user_id, data in stored_member_properties(pas):
-        secret = data.get("two_factor_authentication_secret") or ""
+        secret = data.get(SECRET) or ""
         if not secret.startswith("temp-"):
             continue
         data = dict(data)
-        data["two_factor_authentication_secret"] = ""
+        data[SECRET] = ""
         data[NEW_SECRET] = secret.removeprefix("temp-")
         storage[user_id] = data
         count += 1

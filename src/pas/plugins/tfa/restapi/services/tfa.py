@@ -6,16 +6,16 @@ from pas.plugins.tfa.account import confirm_setup
 from pas.plugins.tfa.account import new_recovery_codes
 from pas.plugins.tfa.account import start_setup
 from pas.plugins.tfa.account import turn_off
-from pas.plugins.tfa.helpers import get_domain_name
-from pas.plugins.tfa.helpers import has_tfa
-from pas.plugins.tfa.helpers import is_tfa_required
-from pas.plugins.tfa.helpers import otpauth_uri
+from pas.plugins.tfa.policy import is_remember_enabled
+from pas.plugins.tfa.policy import is_tfa_required
+from pas.plugins.tfa.properties import has_tfa
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
-from pas.plugins.tfa.remember import is_remember_enabled
 from pas.plugins.tfa.restapi.services import json_object
 from pas.plugins.tfa.throttle import is_locked
 from pas.plugins.tfa.throttle import LOCK_TIME
+from pas.plugins.tfa.totp import get_domain_name
+from pas.plugins.tfa.totp import provisioning_uri
 from plone import api
 from plone.protect.interfaces import IDisableCSRFProtection
 from plone.restapi.services import Service
@@ -87,9 +87,9 @@ class TFAPost(Service):
                 "Bad Request",
                 "Two-factor authentication is on. Turn it off first.",
             )
-        domain = get_domain_name(self.request)
+        domain = get_domain_name()
         return {
-            "qr_code": otpauth_uri(self.user.getId(), domain, secret),
+            "qr_code": provisioning_uri(self.user.getId(), domain, secret),
             "secret": secret,
         }
 

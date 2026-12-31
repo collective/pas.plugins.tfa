@@ -12,10 +12,6 @@ that Plone continues logging in the user normal way.
 """
 
 from . import _
-from .helpers import get_domain_name
-from .helpers import is_tfa_required
-from .helpers import otpauth_uri
-from .helpers import sign_user_data
 from .interfaces import LOCKED_KEY
 from .interfaces import OTP_CHALLENGE_KEY
 from .interfaces import RECOVERY_CODES_KEY
@@ -24,9 +20,14 @@ from .login import complete_second_factor
 from .login import LOCKED
 from .login import SETUP
 from .password import authenticate
-from .remember import is_remember_enabled
+from .policy import is_remember_enabled
+from .policy import is_tfa_required
+from .properties import ENABLED
 from .remember import is_remembered_device
+from .signing import sign_user_data
 from .storage import create_trees
+from .totp import get_domain_name
+from .totp import provisioning_uri
 from AccessControl.class_init import InitializeClass
 from AccessControl.SecurityInfo import ClassSecurityInfo
 from plone import api
@@ -68,7 +69,7 @@ def challenge_reply(user, challenge, request):
         "action": "add" if challenge.kind == SETUP else "challenge",
         "login": user.getId(),
         "qr_code": (
-            otpauth_uri(user.getId(), get_domain_name(request), challenge.secret)
+            provisioning_uri(user.getId(), get_domain_name(), challenge.secret)
             if challenge.kind == SETUP
             else None
         ),
@@ -130,10 +131,7 @@ class TFAPlugin(BasePlugin):
         # With 2FA required in the control panel, a user without 2FA goes
         # through the same steps as a user who enabled 2FA but has no secret
         # yet: password, then the QR code and a valid code.
-        if not (
-            user.getProperty("two_factor_authentication_enabled", False)
-            or is_tfa_required()
-        ):
+        if not (user.getProperty(ENABLED, False) or is_tfa_required()):
             return None
 
         if credentials.get("extractor") == self.getId():

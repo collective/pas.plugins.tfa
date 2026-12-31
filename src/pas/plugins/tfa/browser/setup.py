@@ -6,14 +6,14 @@ from pas.plugins.tfa.account import new_recovery_codes
 from pas.plugins.tfa.account import pending_secret
 from pas.plugins.tfa.account import start_setup
 from pas.plugins.tfa.account import turn_off
-from pas.plugins.tfa.helpers import get_barcode_image
-from pas.plugins.tfa.helpers import get_domain_name
-from pas.plugins.tfa.helpers import has_tfa
-from pas.plugins.tfa.helpers import is_tfa_required
+from pas.plugins.tfa.policy import is_tfa_required
+from pas.plugins.tfa.properties import has_tfa
 from pas.plugins.tfa.recovery import count_recovery_codes
 from pas.plugins.tfa.recovery import generate_recovery_codes
 from pas.plugins.tfa.throttle import is_locked
 from pas.plugins.tfa.throttle import LOCK_TIME
+from pas.plugins.tfa.totp import get_barcode_image
+from pas.plugins.tfa.totp import get_domain_name
 from plone import api
 from plone.protect import CheckAuthenticator
 from Products.Five.browser import BrowserView
@@ -101,9 +101,7 @@ class SetupView(BrowserView):
 
     @property
     def barcode(self):
-        return get_barcode_image(
-            self.member.getId(), get_domain_name(self.request), self.secret
-        )
+        return get_barcode_image(self.member.getId(), get_domain_name(), self.secret)
 
     def start_setup(self, code):
         reset = self.can_reset

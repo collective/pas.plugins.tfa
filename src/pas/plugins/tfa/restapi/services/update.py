@@ -1,20 +1,20 @@
 from pas.plugins.tfa.account import remove_tfa
-from pas.plugins.tfa.constants import NEW_SECRET
-from pas.plugins.tfa.helpers import has_tfa
-from pas.plugins.tfa.helpers import validate_token
+from pas.plugins.tfa.properties import ENABLED
+from pas.plugins.tfa.properties import has_tfa
+from pas.plugins.tfa.properties import NEW_SECRET
+from pas.plugins.tfa.properties import PROPERTIES
+from pas.plugins.tfa.properties import SECRET
+from pas.plugins.tfa.properties import SECRETS
 from pas.plugins.tfa.restapi.services import json_object
+from pas.plugins.tfa.totp import validate_token
 from plone import api
 from plone.restapi import _
 from plone.restapi.services.users.update import UsersPatch as UsersPatchBase
 
 import json
 
-ENABLED = "two_factor_authentication_enabled"
-SECRET = "two_factor_authentication_secret"
+# The code that confirms a new key; not a member property.
 OTP = "two_factor_authentication_otp"
-TFA_PROPERTIES = (ENABLED, SECRET, NEW_SECRET)
-# Never in a response: with the key, anyone can make valid codes.
-SECRETS = (SECRET, NEW_SECRET)
 
 
 class UsersPatch(UsersPatchBase):
@@ -56,10 +56,10 @@ class UsersPatch(UsersPatchBase):
             if validate_token(otp or "", user_secret=data[SECRET]):
                 return None
             return self._error(400, "Bad Request", _("OTP Value is invalid"))
-        for key in TFA_PROPERTIES:
+        for key in PROPERTIES:
             if key in data and data[key] == user.getProperty(key):
                 del data[key]
-        if any(key in data for key in TFA_PROPERTIES):
+        if any(key in data for key in PROPERTIES):
             return self._error(
                 400,
                 "Bad Request",

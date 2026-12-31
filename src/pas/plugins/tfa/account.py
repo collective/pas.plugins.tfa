@@ -1,18 +1,21 @@
 """Setting up, resetting and turning off 2FA for a user; used by the setup
 page and the REST API."""
 
-from .constants import NEW_SECRET
-from .helpers import forget_used_code
-from .helpers import has_tfa
-from .helpers import is_tfa_required
-from .helpers import validate_token
 from .passkeys import remove_passkeys
+from .policy import is_tfa_required
+from .properties import clear
+from .properties import confirm_new_secret
+from .properties import has_tfa
+from .properties import new_secret
+from .properties import secret as confirmed_secret
+from .properties import set_new_secret
 from .recovery import generate_recovery_codes
 from .recovery import remove_recovery_codes
 from .recovery import use_recovery_code
 from .throttle import reset_failures
-
-import pyotp
+from .totp import forget_used_code
+from .totp import random_secret
+from .totp import validate_token
 
 
 def can_turn_off(user):
@@ -36,7 +39,7 @@ def valid_current_code(user, code):
     code = clean_code(code)
     if not code:
         return False
-    stored = user.getProperty("two_factor_authentication_secret")
+    stored = confirmed_secret(user)
     return validate_token(code, user=user, user_secret=stored) or use_recovery_code(
         user.getId(), code
     )
@@ -57,8 +60,8 @@ def start_setup(user, code=""):
             return None
     elif has_tfa(user):
         return None
-    secret = pyotp.random_base32()
-    user.setMemberProperties(mapping={NEW_SECRET: secret})
+    secret = random_secret()
+    set_new_secret(user, secret)
     return secret
 
 
@@ -66,7 +69,7 @@ def pending_secret(user):
     """The new secret of a setup or reset that is not confirmed yet."""
     if has_tfa(user) and not can_reset(user):
         return None
-    return user.getProperty(NEW_SECRET, "") or None
+    return new_secret(user) or None
 
 
 def confirm_setup(user, code):
@@ -76,13 +79,7 @@ def confirm_setup(user, code):
         clean_code(code), user=user, user_secret=secret
     ):
         return False
-    user.setMemberProperties(
-        mapping={
-            "two_factor_authentication_secret": secret,
-            "two_factor_authentication_enabled": True,
-            NEW_SECRET: "",
-        }
-    )
+    confirm_new_secret(user, secret)
     return True
 
 
@@ -90,8 +87,9 @@ def turn_off(user, code):
     """Switch 2FA off when allowed and the code is valid."""
     if not can_turn_off(user):
         return False
-    stored = user.getProperty("two_factor_authentication_secret")
-    if not validate_token(clean_code(code), user=user, user_secret=stored):
+    if not validate_token(
+        clean_code(code), user=user, user_secret=confirmed_secret(user)
+    ):
         return False
     # The user's passkeys stay: they are managed on their own.
     remove_tfa(user, passkeys=False)
@@ -106,13 +104,7 @@ def remove_tfa(user, passkeys=True):
     An administrator who turns 2FA off for a user removes the passkeys too,
     so they don't work when 2FA is turned on again (a lost or stolen phone).
     """
-    user.setMemberProperties(
-        mapping={
-            "two_factor_authentication_secret": "",
-            "two_factor_authentication_enabled": False,
-            NEW_SECRET: "",
-        }
-    )
+    clear(user)
     forget_user(user.getId(), passkeys=passkeys)
 
 

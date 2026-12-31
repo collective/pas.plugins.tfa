@@ -1,6 +1,6 @@
 """Users without the 2FA key: with it, anyone can make valid codes."""
 
-from pas.plugins.tfa.restapi.services.update import SECRETS
+from pas.plugins.tfa.properties import SECRETS
 from plone.restapi.serializer.user import SerializeUserToJson as BaseSerializeUserToJson
 from plone.restapi.serializer.user import (
     SerializeUserToJsonSummary as BaseSerializeUserToJsonSummary,

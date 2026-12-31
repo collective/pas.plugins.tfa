@@ -1,18 +1,12 @@
 from . import logger
-from .constants import NEW_SECRET
 from .constants import PLUGIN_ID
 from .plugins import TFAPlugin
+from .properties import PROPERTIES
 from Acquisition import aq_base
 from plone.base.interfaces import INonInstallable
 from Products.CMFCore.utils import getToolByName
 from Products.PlonePAS.plugins.property import ZODBMutablePropertyProvider
 from zope.interface import implementer
-
-MEMBER_PROPERTIES = (
-    "two_factor_authentication_enabled",
-    "two_factor_authentication_secret",
-    NEW_SECRET,
-)
 
 
 @implementer(INonInstallable)
@@ -90,11 +84,9 @@ def clear_member_properties(pas):
     """
     count = 0
     for storage, user_id, data in stored_member_properties(pas):
-        if any(name in data for name in MEMBER_PROPERTIES):
+        if any(name in data for name in PROPERTIES):
             storage[user_id] = {
-                key: value
-                for key, value in data.items()
-                if key not in MEMBER_PROPERTIES
+                key: value for key, value in data.items() if key not in PROPERTIES
             }
             count += 1
     logger.info("Removed the 2FA member properties of %s users.", count)

@@ -8,14 +8,14 @@ turn the ``Challenge`` and ``Outcome`` into a response.
 
 from .account import confirm_setup
 from .account import start_setup
-from .helpers import has_tfa
-from .helpers import validate_token
-from .helpers import validate_user_data
+from .policy import is_remember_enabled
+from .properties import has_tfa
 from .recovery import generate_recovery_codes
 from .recovery import use_recovery_code
-from .remember import is_remember_enabled
 from .remember import remember_device
+from .signing import validate_user_data
 from .throttle import is_locked
+from .totp import validate_token
 from dataclasses import dataclass
 
 CODE = "code"
