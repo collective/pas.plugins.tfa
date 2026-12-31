@@ -1,0 +1,1 @@
+Turning 2FA off is done by one function, `account.remove_tfa`, for the user's own turn-off and when an administrator turns it off in Classic UI or with the REST API. @jladage
