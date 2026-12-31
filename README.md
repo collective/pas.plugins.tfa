@@ -40,7 +40,7 @@ Classic UI, with Volto through
 - [Features](#features)
 - [Security](#security)
 - [REST API](#rest-api)
-- [Development](#development)
+- [Contributing](#contributing)
 - [Credits](#credits)
 - [License](#license)
 
@@ -254,11 +254,22 @@ For Volto (plone.volto), the `personal_tools` actions get "Two-factor
 authentication", linking to `/two-factor-authentication`, the page of
 [volto-mfa](https://github.com/collective/volto-mfa).
 
-## Development
+## Contributing
 
-How to run the tests, try the add-on in a Plone instance, add a changelog
-entry, update the translations and make a release is described in
-[DEVELOP.md](https://github.com/collective/pas.plugins.tfa/blob/main/DEVELOP.md).
+Help is welcome, and no contribution is too small: a bug report, a fix, a
+clearer sentence in this README, or a translation. The add-on speaks German,
+English, Spanish, French, Italian, Dutch and Portuguese; is your language
+missing? Adding it means translating one `.po` file.
+
+- Found a bug or have an idea? Open an
+  [issue](https://github.com/collective/pas.plugins.tfa/issues).
+- Want to fix or add something yourself? Open a pull request. `make test`
+  runs the tests and `make ci` all the checks of CI on your own machine, so
+  you know before you push.
+
+[DEVELOP.md](https://github.com/collective/pas.plugins.tfa/blob/main/DEVELOP.md)
+gets you started: running the tests, trying your change in a Plone instance,
+adding a changelog entry and updating the translations.
 
 ## Credits
 
