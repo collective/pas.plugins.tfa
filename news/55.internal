@@ -1,0 +1,1 @@
+A new secret that is not confirmed yet is always stored in `two_factor_authentication_new_secret`, also at a first setup, instead of with a `temp-` prefix in `two_factor_authentication_secret`. Checking a code or a signature no longer writes anything, and the QR code page no longer makes a secret. The upgrade step to 1002 moves `temp-` secrets. @jladage

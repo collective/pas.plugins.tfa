@@ -1,4 +1,5 @@
 from . import logger
+from .constants import NEW_SECRET
 from .interfaces import ITFASettings
 from .interfaces import POLICY_OPTIONAL
 from .interfaces import POLICY_REQUIRED
@@ -29,7 +30,6 @@ SIGNATURE_LIFETIME = 600
 
 def sign_data(secret_key="", **kwargs):
     """HMAC-SHA256 of the sorted keyword arguments, keyed with secret_key."""
-    secret_key = secret_key.replace("temp-", "")
     message = "&".join(f"{k}={v}" for k, v in sorted(kwargs.items()))
     return hmac.new(secret_key.encode(), message.encode(), hashlib.sha256).hexdigest()
 
@@ -68,31 +68,6 @@ def sign_url(login, secret_key, lifetime=SIGNATURE_LIFETIME, url=""):
     return signed_url
 
 
-def get_or_create_secret(user=None, overwrite=False, prefix=""):
-    """
-    Gets or creates token secret for the user given. Checks first if user
-    given has a ``secret`` generated.
-    If not, generate it for him and save it in his profile
-    (``two_factor_authentication_secret``).
-
-    :param Products.PlonePAS.tools.memberdata user: If provided, used.
-        Otherwise ``plone.api.user.get_current`` is used to obtain the user.
-    :return string:
-    """
-    if user is None:
-        user = api.user.get_current()
-    if not overwrite:
-        secret = user.getProperty("two_factor_authentication_secret", None)
-        if isinstance(secret, str) and secret:
-            secret = secret.removeprefix(prefix)
-            return secret
-    secret = pyotp.random_base32()
-    user.setMemberProperties(
-        mapping={"two_factor_authentication_secret": f"{prefix}{secret}"}
-    )
-    return secret
-
-
 def is_tfa_required():
     """Whether the control panel makes 2FA required for all users."""
     policy = api.portal.get_registry_record(
@@ -105,8 +80,16 @@ def has_tfa(user):
     """Whether the user has set up 2FA: enabled, with a confirmed secret."""
     if not user.getProperty("two_factor_authentication_enabled", False):
         return False
-    secret = user.getProperty("two_factor_authentication_secret", None)
-    return bool(secret) and not secret.startswith("temp-")
+    return bool(user.getProperty("two_factor_authentication_secret", None))
+
+
+def signing_secret(user):
+    """The user's key in the signature of the password step: the confirmed
+    key, or during a setup at login the new one. A new password step makes
+    a new key for a setup, so it also makes older signatures invalid."""
+    if has_tfa(user):
+        return user.getProperty("two_factor_authentication_secret")
+    return user.getProperty(NEW_SECRET, "") or ""
 
 
 def sign_user_data(request=None, user=None, url="@@tfa"):
@@ -124,9 +107,7 @@ def sign_user_data(request=None, user=None, url="@@tfa"):
     if user is None:
         user = api.user.get_current()
 
-    # Make sure the secret key always exists
-    user_secret = get_or_create_secret(user)
-    secret_key = get_secret_key(request=request, user_secret=user_secret)
+    secret_key = get_secret_key(request=request, user=user)
     signed_url = sign_url(login=user.getUserId(), secret_key=secret_key, url=url)
     return signed_url
 
@@ -150,9 +131,7 @@ def get_secret_key(request=None, user_secret=None, user=None):
     if user_secret is None:
         if user is None:
             user = api.user.get_current()
-        user_secret = user.getProperty("two_factor_authentication_secret")
-        if user_secret and user_secret.startswith("temp-"):
-            user_secret = user_secret[5:]
+        user_secret = signing_secret(user)
     manager = getUtility(IKeyManager)
     system_secret_key = manager.secret()
     return f"{user_secret}{system_secret_key}"
@@ -199,11 +178,6 @@ def validate_user_data(request, user):
     :return SignatureValidationResult:
     """
     user_secret = get_secret_key(request=request, user=user)
-    if user_secret and user_secret.startswith("temp-"):
-        user_secret = user_secret[5:]
-        user_secret_temp = True
-    else:
-        user_secret_temp = False
     login = request.get("login")
     reason = []
     try:
@@ -226,10 +200,6 @@ def validate_user_data(request, user):
         if hmac.compare_digest(
             signature.encode(), str(request.get("signature", "")).encode()
         ):
-            if user_secret_temp:
-                user.setMemberProperties(
-                    {"two_factor_authentication_secret": user_secret}
-                )
             result = True
         else:
             reason.append("invalid signature")
@@ -281,21 +251,17 @@ def validate_user_data(request, user):
 
 def validate_token(token, user=None, user_secret=None, interval=30):
     """
-    Validates the given token.
+    Validates the given token against user_secret, or the user's confirmed
+    secret. With a user, a code is accepted only once and wrong codes are
+    counted.
 
     :param string token:
     :return bool:
     """
-    user_secret_temp = False
     if user_secret is None:
         if user is None:
             user = api.user.get_current()
         user_secret = user.getProperty("two_factor_authentication_secret")
-        if user_secret and user_secret.startswith("temp-"):
-            user_secret = user_secret[5:]
-            user_secret_temp = True
-        else:
-            user_secret_temp = False
 
     if not user_secret or not isinstance(user_secret, str):
         # No secret set up yet: no token can be valid.
@@ -322,8 +288,6 @@ def validate_token(token, user=None, user_secret=None, interval=30):
             reset_failures(user_id)
         else:
             record_failure(user_id)
-    if user_secret_temp and validation_result:
-        user.setMemberProperties({"two_factor_authentication_secret": user_secret})
     return validation_result
 
 

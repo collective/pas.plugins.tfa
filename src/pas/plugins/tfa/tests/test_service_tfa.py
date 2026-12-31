@@ -51,11 +51,13 @@ class TestTFAService(SetupBase):
         data = self.api("POST", "@tfa/setup").json()
         self.assertTrue(data["qr_code"].startswith("otpauth://totp/"))
         secret = data["secret"]
-        self.assertEqual(self.stored(), (False, f"temp-{secret}"))
+        self.assertEqual(self.stored(), (False, ""))
+        self.assertEqual(self.pending(), secret)
 
         response = self.api("POST", "@tfa/verify", {"code": "000000"})
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.stored(), (False, f"temp-{secret}"))
+        self.assertEqual(self.stored(), (False, ""))
+        self.assertEqual(self.pending(), secret)
 
         response = self.api("POST", "@tfa/verify", {"code": pyotp.TOTP(secret).now()})
         self.assertEqual(response.status_code, 200)

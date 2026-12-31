@@ -1,5 +1,5 @@
 from . import logger
-from .account import NEW_SECRET
+from .constants import NEW_SECRET
 from .constants import PLUGIN_ID
 from .plugins import TFAPlugin
 from Acquisition import aq_base
@@ -71,27 +71,32 @@ def post_install(context):
             logger.info("Moved %s to top of %s.", PLUGIN_ID, interface_name)
 
 
+def stored_member_properties(pas):
+    """(storage, user id, properties) of each user in the property plugins
+    of PlonePAS. Listing all users can miss some, for example with LDAP.
+    Write a changed dict back to the storage."""
+    for plugin in pas.objectValues():
+        if isinstance(aq_base(plugin), ZODBMutablePropertyProvider):
+            storage = plugin._storage
+            for user_id, data in list(storage.items()):
+                yield storage, user_id, data
+
+
 def clear_member_properties(pas):
     """Remove the 2FA member properties of all users.
 
     The recovery codes and passkeys go with the plugin, so a user who keeps
-    2FA on after a reinstall would have neither. They are removed from the
-    storage of the property plugins directly: listing all users can miss
-    some, for example with LDAP.
+    2FA on after a reinstall would have neither.
     """
     count = 0
-    for plugin in pas.objectValues():
-        if not isinstance(aq_base(plugin), ZODBMutablePropertyProvider):
-            continue
-        storage = plugin._storage
-        for user_id, data in list(storage.items()):
-            if any(name in data for name in MEMBER_PROPERTIES):
-                storage[user_id] = {
-                    key: value
-                    for key, value in data.items()
-                    if key not in MEMBER_PROPERTIES
-                }
-                count += 1
+    for storage, user_id, data in stored_member_properties(pas):
+        if any(name in data for name in MEMBER_PROPERTIES):
+            storage[user_id] = {
+                key: value
+                for key, value in data.items()
+                if key not in MEMBER_PROPERTIES
+            }
+            count += 1
     logger.info("Removed the 2FA member properties of %s users.", count)
 
 

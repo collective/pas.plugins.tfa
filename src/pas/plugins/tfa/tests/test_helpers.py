@@ -43,16 +43,7 @@ class TestIntegrationHelpers(unittest.TestCase):
 
         signature2 = hmac.new(b"tmp-123", b"name=john doe", hashlib.sha256).hexdigest()
 
-        # the temp- prefix of a secret is not part of the key
-        signature3 = sign_data(
-            secret_key="temp-123",
-            name="john doe",
-        )
-
-        signature4 = hmac.new(b"123", b"name=john doe", hashlib.sha256).hexdigest()
-
         self.assertEqual(signature1, signature2)
-        self.assertEqual(signature3, signature4)
 
     def test_sign_user_data(self):
 
@@ -114,38 +105,46 @@ class TestIntegrationHelpers(unittest.TestCase):
         png = base64.b64decode(base64_image)
         self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
 
-    def test_get_or_create_secret(self):
-        from pas.plugins.tfa.helpers import get_or_create_secret
-
-        secret = get_or_create_secret()
-
-        self.assertIsNotNone(secret)
-
-    def test_get_or_create_secret_override(self):
-        from pas.plugins.tfa.helpers import get_or_create_secret
-
-        secret = get_or_create_secret(overwrite=True)
-
-        self.assertIsNotNone(secret)
-
     def test_get_secret_key(self):
         from pas.plugins.tfa.helpers import get_secret_key
 
         key = get_secret_key()
         self.assertIsNotNone(key)
 
-    def test_get_secret_key_temp(self):
+    def test_get_secret_key_setup(self):
         from pas.plugins.tfa.helpers import get_secret_key
 
         # that's the memberdata object
         member = self.portal.portal_membership.getMemberById("user1")
-        # fake temp secret
-        fake_secret = "1953"
         member.setMemberProperties(
-            mapping={"two_factor_authentication_secret": f"temp-{fake_secret}"}
+            mapping={
+                "two_factor_authentication_secret": "1953",
+                "two_factor_authentication_new_secret": "2001",
+            }
         )
-        secret_key = get_secret_key(user=member)
-        self.assertTrue(secret_key.startswith(fake_secret))
+        # During a setup, the signature uses the new secret.
+        self.assertTrue(get_secret_key(user=member).startswith("2001"))
+        # With 2FA, it uses the confirmed one, also during a reset.
+        member.setMemberProperties(mapping={"two_factor_authentication_enabled": True})
+        self.assertTrue(get_secret_key(user=member).startswith("1953"))
+
+    def test_checks_write_nothing(self):
+        # A code from the new secret of a setup doesn't log in, and checking
+        # it doesn't confirm the secret: only account.confirm_setup does.
+        from pas.plugins.tfa.helpers import validate_token
+
+        import pyotp
+
+        member = self.portal.portal_membership.getMemberById("user1")
+        secret = pyotp.random_base32()
+        member.setMemberProperties(
+            mapping={"two_factor_authentication_new_secret": secret}
+        )
+        self.assertFalse(validate_token(pyotp.TOTP(secret).now(), user=member))
+        self.assertEqual(member.getProperty("two_factor_authentication_secret"), "")
+        self.assertEqual(
+            member.getProperty("two_factor_authentication_new_secret"), secret
+        )
 
     def test_validate_token(self):
         from pas.plugins.tfa.helpers import validate_token

@@ -101,12 +101,15 @@ class TestUpgrade(unittest.TestCase):
                 del registry.records[name]
         self.portal.portal_actions.user.manage_delObjects(["tfa-setup"])
         self.portal.portal_controlpanel.unregisterConfiglet("pas.plugins.tfa")
+        api.user.get(userid=TEST_USER_ID).setMemberProperties(
+            mapping={"two_factor_authentication_secret": "temp-JBSWY3DPEHPK3PXP"}
+        )
         self.setup = self.portal.portal_setup
         self.setup.setLastVersionForProfile(self.profile, "1000")
         self.setup.upgradeProfile(self.profile)
 
     def test_version(self):
-        self.assertEqual(self.setup.getLastVersionForProfile(self.profile), ("1001",))
+        self.assertEqual(self.setup.getLastVersionForProfile(self.profile), ("1002",))
 
     def test_settings(self):
         from pas.plugins.tfa.interfaces import ITFASettings
@@ -131,6 +134,14 @@ class TestUpgrade(unittest.TestCase):
         self.assertEqual(
             list(getattr(self.plugin, USED_CHALLENGES).keys()),
             [(2000000000, "used-challenge")],
+        )
+
+    def test_temporary_secret_moved(self):
+        user = api.user.get(userid=TEST_USER_ID)
+        self.assertEqual(user.getProperty("two_factor_authentication_secret"), "")
+        self.assertEqual(
+            user.getProperty("two_factor_authentication_new_secret"),
+            "JBSWY3DPEHPK3PXP",
         )
 
 

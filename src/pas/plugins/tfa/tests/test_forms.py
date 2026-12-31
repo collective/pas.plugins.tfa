@@ -1,3 +1,4 @@
+from pas.plugins.tfa.constants import NEW_SECRET
 from pas.plugins.tfa.tests.base import FunctionalBase
 from plone.app.testing import setRoles
 from plone.app.testing import TEST_USER_ID
@@ -18,6 +19,13 @@ class TestFunctionalForms(FunctionalBase):
 
         # no secret
         member.setMemberProperties(mapping={"two_factor_authentication_secret": None})
+
+    def set_secret(self, member):
+        import pyotp
+
+        secret = pyotp.random_base32()
+        member.setMemberProperties(mapping={"two_factor_authentication_secret": secret})
+        return secret
 
     def test_redirect_login_to_tfadd_form(self):
 
@@ -54,11 +62,10 @@ class TestFunctionalForms(FunctionalBase):
         browser.getControl(name="buttons.login").click()
 
         member = self._getMember(TEST_USER_NAME)
-        secret = member.getProperty("two_factor_authentication_secret")
-
-        # the secret is not empty, and temporary until the first valid code
-        self.assertTrue(secret.startswith("temp-"), "The secret should be temporary")
-        secret = secret[len("temp-") :]
+        # the new secret waits for the first valid code
+        self.assertFalse(member.getProperty("two_factor_authentication_secret"))
+        secret = member.getProperty(NEW_SECRET)
+        self.assertTrue(secret, "The new secret should be stored")
 
         # use the secret, we didn't scan the qr-code in tests
         totp = pyotp.TOTP(secret)
@@ -85,11 +92,10 @@ class TestFunctionalForms(FunctionalBase):
         browser.getControl(name="buttons.login").click()
 
         member = self._getMember(TEST_USER_NAME)
-        secret = member.getProperty("two_factor_authentication_secret")
-
-        # the secret is not empty, and temporary until the first valid code
-        self.assertTrue(secret.startswith("temp-"), "The secret should be temporary")
-        secret = secret[len("temp-") :]
+        # the new secret waits for the first valid code
+        self.assertFalse(member.getProperty("two_factor_authentication_secret"))
+        secret = member.getProperty(NEW_SECRET)
+        self.assertTrue(secret, "The new secret should be stored")
 
         # use the secret, we didn't scan the qr-code in tests
         totp = pyotp.TOTP(secret)
@@ -120,7 +126,6 @@ class TestFunctionalForms(FunctionalBase):
         self.assertIn("Invalid token or token expired", browser.contents)
 
     def test_tfaform(self):
-        from pas.plugins.tfa.helpers import get_or_create_secret
 
         import pyotp
 
@@ -129,8 +134,7 @@ class TestFunctionalForms(FunctionalBase):
         member.setMemberProperties(mapping={"two_factor_authentication_enabled": True})
 
         # set secret
-        secret = get_or_create_secret(member)
-        member.setMemberProperties(mapping={"two_factor_authentication_secret": secret})
+        secret = self.set_secret(member)
 
         browser = self._anon_browser()
         browser.open(f"{self.portal.absolute_url()}/login")
@@ -150,13 +154,12 @@ class TestFunctionalForms(FunctionalBase):
         self.assertIn("Welcome! You are now logged in.", browser.contents)
 
     def test_tfaform_no_redirect_outside_site(self):
-        from pas.plugins.tfa.helpers import get_or_create_secret
         from pas.plugins.tfa.setuphandlers import PLUGIN_ID
 
         import pyotp
 
         member = self._getMember(TEST_USER_NAME)
-        secret = get_or_create_secret(member)
+        secret = self.set_secret(member)
 
         for came_from, expected in (
             ("https://evil.example/", self.portal.absolute_url()),
@@ -196,6 +199,23 @@ class TestFunctionalForms(FunctionalBase):
         self.assertNotIn("data:image/png", browser.contents)
         self.assertIn("This link is invalid or has expired", browser.contents)
 
+    def test_tfaddform_hides_secret_of_user_with_tfa(self):
+        # The signed link of the code step, opened as the QR code page,
+        # must not show the secret: with only the password, anyone could
+        # read it from the QR code.
+        member = self._getMember(TEST_USER_NAME)
+        self.set_secret(member)
+        member.setMemberProperties(mapping={NEW_SECRET: "KRSXG5CTMVRXEZLU"})
+        browser = self._anon_browser()
+        browser.open(f"{self.portal.absolute_url()}/login")
+        browser.getControl(name="__ac_name").value = TEST_USER_NAME
+        browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
+        browser.getControl(name="buttons.login").click()
+        self.assertIn("@@tfa?", browser.url)
+        browser.open(browser.url.replace("@@tfa?", "@@tfa-add?"))
+        self.assertNotIn("data:image/png", browser.contents)
+        self.assertIn("This link is invalid or has expired", browser.contents)
+
     def test_tfaddform_shows_qr_code_after_login(self):
         browser = self._anon_browser()
         browser.open(f"{self.portal.absolute_url()}/login")
@@ -224,27 +244,21 @@ class TestFunctionalForms(FunctionalBase):
         browser.getControl(name="__ac_name").value = TEST_USER_NAME
         browser.getControl(name="__ac_password").value = TEST_USER_PASSWORD
         browser.getControl(name="buttons.login").click()
-        secret = self._getMember(TEST_USER_NAME).getProperty(
-            "two_factor_authentication_secret"
-        )[len("temp-") :]
+        secret = self._getMember(TEST_USER_NAME).getProperty(NEW_SECRET)
         browser.getControl(name="form.widgets.token").value = pyotp.TOTP(secret).now()
         browser.getControl(name="form.buttons.verify").click()
         self.assertIn("Welcome! You are now logged in", browser.contents)
-        self.assertEqual(
-            secret,
-            self._getMember(TEST_USER_NAME).getProperty(
-                "two_factor_authentication_secret"
-            ),
-        )
+        member = self._getMember(TEST_USER_NAME)
+        self.assertEqual(secret, member.getProperty("two_factor_authentication_secret"))
+        self.assertEqual("", member.getProperty(NEW_SECRET))
 
     def test_tfaform_code_only_once(self):
-        from pas.plugins.tfa.helpers import get_or_create_secret
 
         import pyotp
         import time
 
         member = self._getMember(TEST_USER_NAME)
-        secret = get_or_create_secret(member)
+        secret = self.set_secret(member)
         totp = pyotp.TOTP(secret)
         # stay within one 30 second time step
         while totp.interval - time.time() % totp.interval < 5:
@@ -265,12 +279,11 @@ class TestFunctionalForms(FunctionalBase):
             self.assertIn(expected, browser.contents)
 
     def test_no_secrets_in_debug_log(self):
-        from pas.plugins.tfa.helpers import get_or_create_secret
 
         import pyotp
 
         member = self._getMember(TEST_USER_NAME)
-        secret = get_or_create_secret(member)
+        secret = self.set_secret(member)
 
         with self.assertLogs("pas.plugins.tfa", level="DEBUG") as logs:
             browser = self._anon_browser()

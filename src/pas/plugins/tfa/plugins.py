@@ -13,17 +13,18 @@ that Plone continues logging in the user normal way.
 
 from . import _
 from . import logger
+from .account import confirm_setup
+from .account import start_setup
 
 # from .helpers import extract_ip_address_from_request
 from .helpers import get_domain_name
-from .helpers import get_or_create_secret
+from .helpers import has_tfa
 from .helpers import is_tfa_required
 from .helpers import otpauth_uri
 from .helpers import sign_user_data
 from .helpers import validate_token
 from .helpers import validate_user_data
 from .interfaces import LOCKED_KEY
-from .interfaces import NEW_SECRET_KEY
 from .interfaces import OTP_CHALLENGE_KEY
 from .interfaces import RECOVERY_CODES_KEY
 from .recovery import generate_recovery_codes
@@ -120,22 +121,19 @@ class TFAPlugin(BasePlugin):
         if is_locked(user.getId()):
             IAnnotations(request)[LOCKED_KEY] = True
             return False
-        enabled = user.getProperty("two_factor_authentication_enabled", False)
         otp = credentials.get("otp")
-        secret = user.getProperty("two_factor_authentication_secret", "")
-        completes_setup = not secret or secret.startswith("temp-")
-        if not (
-            validate_token(otp, user=user)
-            or (enabled and use_recovery_code(user.getId(), otp))
-        ):
+        completes_setup = not has_tfa(user)
+        if completes_setup:
+            # The first valid code from the new secret completes the setup.
+            valid = confirm_setup(user, otp)
+        else:
+            valid = validate_token(otp, user=user) or use_recovery_code(
+                user.getId(), otp
+            )
+        if not valid:
             if is_locked(user.getId()):
                 IAnnotations(request)[LOCKED_KEY] = True
             return False
-        if not enabled:
-            # 2FA is required: the first valid code completes the setup.
-            user.setMemberProperties(
-                mapping={"two_factor_authentication_enabled": True}
-            )
         if completes_setup:
             # The @login service returns them with the token.
             IAnnotations(request)[RECOVERY_CODES_KEY] = generate_recovery_codes(
@@ -261,81 +259,43 @@ class TFAPlugin(BasePlugin):
             credentials.clear()
 
             annotations = IAnnotations(request)
-            if setup_required and not annotations.get(NEW_SECRET_KEY):
-                # A secret left from before 2FA was turned off or reset is not
-                # trusted: start with a new temporary one, once per request.
-                get_or_create_secret(user, overwrite=True, prefix="temp-")
-                annotations[NEW_SECRET_KEY] = True
-            # for key in list(credentials.keys()):
-            #     del credentials[key]
+            if annotations.get(OTP_CHALLENGE_KEY):
+                # PAS can authenticate more than once in a request: make one
+                # challenge, with at most one new secret.
+                return None
+            setup = not has_tfa(user)
+            if setup:
+                # A new secret for each password step: one shown before is
+                # not trusted. It is confirmed by the first valid code.
+                secret = start_setup(user)
+            challenge = {
+                "type": "totp",
+                "action": "add" if setup else "challenge",
+                "login": user.getId(),
+                "signature": sign_user_data(request=request, user=user, url=""),
+            }
+            if setup:
+                challenge["qr_code"] = otpauth_uri(
+                    user.getId(), get_domain_name(request), secret
+                )
+            annotations[OTP_CHALLENGE_KEY] = challenge
 
-            if request.getHeader("Accept") == "application/json":
-                # restapi / volto
-                if not IAnnotations(request).get(OTP_CHALLENGE_KEY):
-                    if user.getProperty(
-                        "two_factor_authentication_secret", None
-                    ) and not user.getProperty(
-                        "two_factor_authentication_secret"
-                    ).startswith(
-                        "temp-"
-                    ):
-                        IAnnotations(request)[OTP_CHALLENGE_KEY] = {
-                            # TODO: kind of otp method (sms, voicecall, app, ...)
-                            "type": "totp",
-                            "action": "challenge",
-                            "login": user.getId(),
-                            "signature": sign_user_data(
-                                request=request, user=user, url=""
-                            ),
-                        }
-                    else:
-                        # TODO: instead of creating a temporary secret, send the signed secret in the response
-                        # and verify it later (?)
-                        # FIX: if I start to add a new secret, the old one is lost
-                        secret = get_or_create_secret(user, prefix="temp-")
-                        IAnnotations(request)[OTP_CHALLENGE_KEY] = {
-                            "type": "totp",
-                            "action": "add",
-                            "login": user.getId(),
-                            "qr_code": otpauth_uri(
-                                user.getId(), get_domain_name(request), secret
-                            ),
-                            "signature": sign_user_data(
-                                request=request, user=user, url=""
-                            ),
-                        }
-            else:
-                # Plone / CLassic UI
-                # if self.create_and_deliver_token(user):
-                response = request["RESPONSE"]
-                if user.getProperty(
-                    "two_factor_authentication_secret", None
-                ) and not user.getProperty(
-                    "two_factor_authentication_secret"
-                ).startswith(
-                    "temp-"
-                ):
-                    signed_url = sign_user_data(request=request, user=user, url="@@tfa")
-                    message = _("Enter the code from your authenticator app to log in.")
-                else:
-                    # TODO: instead of creating a temporary secret, send the signed secret in the response
-                    # and verify it later (?)
-                    # FIX: if I start to add a new secret, the old one is lost
-                    # Keep the new secret temporary until the user enters a
-                    # valid code, so closing the QR code page doesn't lock
-                    # them out.
-                    get_or_create_secret(user, prefix="temp-")
+            if request.getHeader("Accept") != "application/json":
+                # Classic UI: the code step is a page of its own.
+                if setup:
                     signed_url = sign_user_data(
                         request=request, user=user, url="@@tfa-add"
                     )
                     message = _("Set up two-factor authentication to log in.")
+                else:
+                    signed_url = sign_user_data(request=request, user=user, url="@@tfa")
+                    message = _("Enter the code from your authenticator app to log in.")
                 came_from = request.get("came_from", "")
                 if came_from:
                     signed_url = f"{signed_url}&next_url={quote(came_from)}"
 
                 api.portal.show_message(message, request, type="info")
-                response.redirect(signed_url, lock=1)
-                return None
+                request["RESPONSE"].redirect(signed_url, lock=1)
         return None
 
     # def create_and_deliver_token(self, user):
